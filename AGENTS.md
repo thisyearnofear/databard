@@ -355,7 +355,7 @@ error. A reviewer with no credentials could never succeed. Fixes (in code):
 Before resubmitting: deploy, run the self-check above against prod, then
 resubmit the listing through the Agent conversation as the email instructs.
 
-### Registration status (registered; resubmitted Nov 27, 2026 — under final review, approvalStatus 3)
+### Registration status (registered; LISTED Nov 28, 2026 — approvalStatus 4, review passed)
 - **ASP identity #9878** — `DataBard`, registered on X Layer (chainIndex 196).
   - Owner address: `0x5e32740122999bb98a50055d68593f94d2a0711e` (Agentic Wallet, `papaandthejimjams@gmail.com`).
   - Create tx: `0xcb9d3fd178b0b90ee1a9553f4431359d2906afad50c68deafc261e5c65d4019d`

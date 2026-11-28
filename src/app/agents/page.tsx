@@ -51,6 +51,7 @@ export default function AgentsPage() {
             <p className="enter-up font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--accent)]">DataBard for agents</p>
             <h1 className="enter-up enter-delay-1 mt-4 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Check a service before you pay</h1>
             <p className="enter-up enter-delay-2 mt-6 max-w-[44ch] text-base leading-relaxed text-[var(--text-muted)]">Try a free data health check or compare services before paying. The preview never authorizes a payment.</p>
+            <p className="enter-up enter-delay-2 mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Listed on OKX.AI — passed platform review, Nov 2026</p>
             <ul className="enter-up enter-delay-3 mt-10 divide-y divide-[var(--border)] border-y border-[var(--border)]">
               {[
                 { title: "Check your data — free example", href: "#try-health-check", note: "Demo data", icon: "check" },

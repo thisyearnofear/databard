@@ -3,7 +3,8 @@
 DataBard is an AI data analyst: connect a source, get health scores, trend
 narratives, and a 2-minute audio briefing. No email, no sales call — self-serve.
 The A2MCP endpoints below are the canonical integration surface (health check,
-briefing, probe); marketplace listing status can change independently.
+briefing, probe). DataBard is listed on OKX.AI (passed platform
+review, Nov 2026); marketplace listing status can change independently.
 
 ## Direct integration (preferred — no credentials needed to try)
 
@@ -11,8 +12,11 @@ briefing, probe); marketplace listing status can change independently.
 - Free demo analysis: `POST /api/mcp/health-check` with `{"demo":true}`
 - Live analysis: `POST /api/mcp/health-check` with a connection spec, e.g.
   `{"source":"datahub","schemaFqn":"db.sales","datahub":{"serverUrl":"http://your-datahub:8080"}}`
-- Full briefing (script + audio, $1/call x402 on X Layer):
-  `POST /api/mcp/briefing` with the same connection spec
+- Marketplace intelligence briefing ($1/call x402 on X Layer):
+  `POST /api/mcp/briefing` with `{}` for the whole-marketplace measured-health
+  read, or scope with `serviceIds`/`query` for a live re-verification of the
+  services you are about to pay. `mode:"schema"` + a connection spec gives the
+  data-estate briefing instead. Audio is opt-in: `audio: none|url|inline`.
 - Write findings back to DataHub: `POST /api/mcp/writeback`
 - Probe agent-service quality (free preview, no payment):
   `POST /api/probe/preview` with `{}` — add `{"stream": true}` for live NDJSON progress
