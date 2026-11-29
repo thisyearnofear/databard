@@ -4,6 +4,21 @@
 > **Purpose:** validation input for the Binance Agent ID Hackathon go/no-go
 > decision. This is not a ranked list of project quality.
 
+> **Update 2026-11-29 — multi-sample receipts are canonical for follow-ups.**
+> The v1 single-shot receipt URLs in the first-touch messages already sent still
+> resolve, but follow-up outreach should cite the v2 median-of-5 receipts:
+> - Reckon MCP — score 72 — <https://databard.persidian.com/probe/receipts/reckon-mcp-134207dfac.json>
+> - MintBeacon MCP — score 75 — <https://databard.persidian.com/probe/receipts/mintbeacon-mcp-67c8b7f0ee.json>
+> - Pokter MCP — score 77 — <https://databard.persidian.com/probe/receipts/pokter-mcp-d9d34398da.json>
+>
+> Copy implications (from the multi-sample re-measurement): Pokter is now the
+> clearly consistent performer (330/439/484/352/134 ms); MintBeacon's v1 362 ms
+> was a warm lucky shot (samples up to 1 573 ms); Reckon's variance is high
+> (246–4 088 ms) and is itself the finding — the v2 receipts say this in their
+> own caveats, so quote the caveat language rather than paraphrasing scores.
+> Methodology version `2026-11-29.multi-sample.v2`; the cache-duplication bug
+> found and fixed during this work is documented in the hackathon runbook.
+
 ## Key finding
 
 The public hackathon field is dominated by mint, check-in, badge, tipping,
