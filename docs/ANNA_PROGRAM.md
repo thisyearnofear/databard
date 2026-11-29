@@ -124,6 +124,23 @@ confirm→apply→share flow → `apps submit-review` re-pin → reply to Anna.
   publishes a public card with the privacy line and no member value,
   second press copies instead of republishing, history reopens any
   reading); captures re-run with the share link and history visible.
+- **Real-harness pass** (`anna-app dev --storage aps`, real APS + real LLM
+  bridge, driven in ego-browser): `listReadings` lists the account's real
+  Nov-24 readings — the history and since-last-check work against live
+  storage; the resolve queue, apply and the freshness rule text all render
+  against the real host. `files.upload_init` returns
+  `{upload_id, put_url, headers:{Content-Type}, expires_at, r2_key}` —
+  `share.js` was corrected to `put_url` + host headers (the defensive
+  fallback correctly reported the mismatch before the fix). The
+  browser→R2 PUT is **CORS-gated to `https://anna.partners`** (the
+  production dashboard origin; OPTIONS preflight returns 204 for it, 403
+  for localhost/null) — so the PUT cannot be exercised from the local
+  harness and must be confirmed in the Cloud Agent pass. The harness LLM
+  bridge failed with upstream **402** (account model quota spent —
+  known since Nov 24): the app degraded to the honest unnarrated report
+  with the queue, apply and diff all fully functional on zero quota —
+  the robustness claim proven live. The fresh-install Cloud Agent pass
+  will need LLM quota (BYOK or top-up) for a narrated run.
 
 ### Historical: v0.1.1 rejection, 2026-11-21
 

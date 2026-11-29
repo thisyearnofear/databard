@@ -22,17 +22,19 @@ export function shareErrorMessage(e) {
   return null;
 }
 
-/** Upload one text file into the app's own APS object storage. */
+/** Upload one text file into the app's own APS object storage.
+ *  upload_init returns { upload_id, put_url, headers, expires_at, r2_key } —
+ *  the presigned PUT goes browser→R2 directly with the host-provided
+ *  headers (verified against the real harness, 2026-11-29). */
 async function uploadText(anna, path, mime, bytes) {
   const init = unwrap(
     await anna.files.upload_init({ path, content_type: mime, size: bytes.length }),
   );
-  // presigned-PUT shape varies by host version; accept the known spellings
-  const putUrl = init?.upload_url ?? init?.url ?? init?.uploadUrl;
+  const putUrl = init?.put_url ?? init?.upload_url ?? init?.url;
   if (!putUrl) throw new Error("the host returned no upload URL");
   const put = await fetch(putUrl, {
     method: "PUT",
-    headers: { "content-type": mime },
+    headers: { ...(init?.headers ?? {}), "content-type": mime },
     body: bytes,
   });
   if (!put.ok) throw new Error(`the upload failed (${put.status})`);

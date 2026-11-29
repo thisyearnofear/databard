@@ -70,7 +70,7 @@ const server = createServer(async (req, res) => {
     if (args.op === "init") {
       const token = `put-${fileStore.size}`;
       fileStore.set(token, { path: args.path, mime: args.content_type, bytes: "", finalized: false });
-      return json({ upload_url: `http://${HOST}:${PORT}/__upload/${token}`, etag: "fake-etag" });
+      return json({ put_url: `http://${HOST}:${PORT}/__upload/${token}`, etag: "fake-etag" });
     }
     if (args.op === "finalize") {
       const entry = [...fileStore.values()].find((f) => f.path === args.path);

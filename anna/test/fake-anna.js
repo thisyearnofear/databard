@@ -20,7 +20,7 @@ export function fakeAnna({ search, llm } = {}) {
         const path = String(args?.path ?? "");
         const token = `put-${files.size}`;
         files.set(token, { path, bytes: "", finalized: false, mime: args?.content_type });
-        return { upload_url: `mem://${token}`, token, etag: null };
+        return { put_url: `mem://${token}`, upload_id: token, headers: {}, etag: null };
       },
       upload_finalize: async (args) => {
         calls.files.push({ method: "upload_finalize", args });
