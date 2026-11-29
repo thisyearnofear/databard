@@ -64,3 +64,4 @@ data/probe-verdicts.json
 data/exports/
 
 anna/node_modules/
+anna/.anna/dev-app.json
