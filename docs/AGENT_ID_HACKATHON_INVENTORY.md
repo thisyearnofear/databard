@@ -111,6 +111,16 @@ compensation for interactions.
 
 ## Personalized outreach pack — November 27, 2026
 
+> **Corrections (Nov 29 critique round — apply to all follow-ups):** keep the
+> measurement scope line verbatim; consent-only on first touch, interaction
+> ask only after the registry is deployed and verified; "the exact request is
+> in the file" not "instructions included"; never name the objection; issue #1
+> is reviewer-facing only; drop OKX.AI references in BSC outreach; pre-check
+> Agent ID holdings before any interaction ask. Full detail in
+> BINANCE_AGENT_ID_HACKATHON.md. The measured-cohort first touches went out
+> Nov 28 before these corrections — follow-ups carry them.
+
+
 Evidence URLs are LIVE (verified 200). Rules: never offer compensation; do not
 ask for contract interaction until the registry is deployed + verified; the
 first-touch ask is consent/interest only. Adapt channel to target (GitHub

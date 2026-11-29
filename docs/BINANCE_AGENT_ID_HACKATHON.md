@@ -648,3 +648,70 @@ Deployment status: still not deployed. Blockers unchanged — publisher key
 funding (~0.02 BNB) and `BSCSCAN_API_KEY` for verification. Window extended:
 the real distribution sprint is Dec 1–7; outreach has been going out slowly
 and ramps up now that the reviewed artifacts exist.
+
+## Outreach critique round + anchoring prerequisite — November 29, 2026
+
+A detailed critique of the outreach drafts (after the first cohort sends had
+already gone out) surfaced one critical technical gap and several copy
+corrections that land in the follow-up wave:
+
+### BLOCKER before anchoring: single-sample scores
+
+The first three receipts rest on one request each. Reckon 72 vs
+MintBeacon/Pokter 77 differ only in one latency sample (1537ms vs 362/148ms);
+every other scorecard dimension is identical. Freezing single-sample composite
+scores on an immutable chain next to a judged submission invites the
+"that was cold start" response — and the receipts themselves say single-shot
+in writing.
+
+**Decision: fix the measurement, not the score.** The alternative (anchor only
+the factual bundle, keep composite scores off-chain) was considered and
+rejected because it guts the `isSafeToPay` composability hook, which is the
+product. Instead: measure each target 3–5 times, publish the median, label
+receipts "median of N samples" honestly. This is the only prerequisite before
+any `publishReceipt` broadcast.
+
+### Follow-up wave copy corrections (first-touch lessons)
+
+- Never drop the measurement scope line ("interface health, not tool-output
+  correctness") — a measurement product cannot sound like a vendor
+- First touch is consent-only; the interaction ask belongs in the follow-up
+  after the registry is deployed and verified (the pack already said this;
+  the sent drafts violated it)
+- "The exact request is in the file" — not "instructions included"
+- Do not name the objection ("monologue"); name what the call buys them
+- Issue #1 is reviewer-facing, not target-facing; if linked, the Q1 answer
+  (evidence is publicly re-measurable, forged scores provably false) must
+  travel with it
+- Cut the OKX.AI listing reference in BSC outreach — true and on-chain
+  verifiable (approvalStatus 4, Nov 28), but borrowed cross-chain credibility
+  reads unserious to engineers
+- Pre-check every target holds an Agent ID (`balanceOf` on
+  0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) before any interaction ask —
+  the call is impossible for non-holders
+
+### Send plan (revised)
+
+- Mon Dec 1: reviewer wave (reply-by Thu Dec 4, not the outer Dec 9 deadline)
+  + Reckon first in cohort wave
+- Fri Dec 5: cohort follow-up carrying the interaction ask, registry deployed
+  and verified by then
+- Default stays no-answer-equals-opt-out; ask in the same breath whether the
+  reply can be quoted in the submission — a written yes from a real project
+  is worth more than the call itself
+- Reviewer email must not contradict the issue: no "no admin keys" (the
+  immutable publisher IS a privileged key — that is Q1), no "no funds at
+  risk" (isSafeToPay makes integrity funds-adjacent), lead with the round-1
+  changelog because it answers "will anything happen with my findings", and
+  state ~210 lines honestly
+
+### Weekend sequencing (Nov 29–30)
+
+1. Multi-sample measurement implementation + re-measurement of the cohort
+   (the only anchoring prerequisite)
+2. Agent ID holder pre-checks for all targets
+3. Hyper Elements template challenge entry with the remaining time — allowed
+   because the critique rescheduled all outreach to Monday and deployment is
+   funding-blocked; the note's own gate applies (first render within two
+   hours or stop; Page+Email only; nothing touches the production bundle;
+   unsubmitted by Sunday night means abandoned)
