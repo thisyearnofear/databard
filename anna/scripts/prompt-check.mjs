@@ -13,6 +13,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCsv, analyzeCommunityData, SAMPLES } from "../bundle/community-health.js";
 import { reportPayload, readReport, PURPOSES, TONES } from "../bundle/reading.js";
+import { planRepair } from "../bundle/repair.js";
+import { planReview, maskedReviewPayload } from "../bundle/groups.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(
@@ -87,11 +89,18 @@ const rows = [];
 const only = args.samples ? args.samples.split(",") : null;
 for (const sample of SAMPLES.filter((x) => !only || only.includes(x.key))) {
   const { header, rows: data } = parseCsv(sample.csv);
-  const payload = reportPayload(analyzeCommunityData(header, data));
+  const report = analyzeCommunityData(header, data);
+  const payload = reportPayload(report);
+  // the production posture: sheets with disagreements or expired rows carry
+  // the masked review items, and the model is asked for decisions
+  const repair = planRepair(header, data);
+  const dateCols = report.columns.filter((c) => c.kind === "date").map((c) => c.name);
+  const rev = planReview(repair.header, repair.rows, dateCols);
+  const withReview = rev.items.length ? { ...payload, reviewItems: maskedReviewPayload(rev) } : payload;
   for (const purpose of purposes) for (const tone of tones) {
     const stats = { calls: 0, truncated: 0, replies: [] };
     let out, error = null;
-    try { out = await readReport(host(stats), payload, tone, purpose); } catch (e) { error = e.message; }
+    try { out = await readReport(host(stats), withReview, tone, purpose); } catch (e) { error = e.message; }
     const { replies, ...counts } = stats;
     // --record=<dir>: the raw model replies of this run, in call order.
     if (args.record && out?.narrated) {
@@ -103,16 +112,18 @@ for (const sample of SAMPLES.filter((x) => !only || only.includes(x.key))) {
     }
     const row = {
       sample: sample.key, purpose, tone, score: payload.score, ...counts,
+      reviewItems: rev.items.length,
       narrated: Boolean(out?.narrated), dropped: out?.dropped ?? [], reading: out?.reading ?? null, error,
     };
     rows.push(row);
-    console.log(`${sample.key}/${purpose}/${tone} score=${payload.score} narrated=${row.narrated} calls=${row.calls} truncated=${row.truncated} dropped=${row.dropped.length}${error ? ` ERROR ${error}` : ""}`);
+    console.log(`${sample.key}/${purpose}/${tone} score=${payload.score} reviewItems=${rev.items.length} narrated=${row.narrated} calls=${row.calls} truncated=${row.truncated} dropped=${row.dropped.length}${error ? ` ERROR ${error}` : ""}`);
     for (const d of row.dropped) console.log(`   dropped ${d.field}: ${d.reason}`);
     if (row.reading) {
       console.log(`   headline: ${row.reading.headline}`);
       console.log(`   claim:    ${row.reading.claim}`);
       console.log(`   risk:     ${row.reading.risk}`);
       (row.reading.steps ?? []).forEach((s, i) => console.log(`   step ${i + 1}:   ${s}`));
+      (row.reading.decisions ?? []).forEach((d) => console.log(`   decision: ${d.item} -> ${d.choice} (${d.why})`));
     }
   }
 }

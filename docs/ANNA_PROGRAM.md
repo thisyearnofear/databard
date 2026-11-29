@@ -6,14 +6,97 @@ rules: [forum topic 205](https://forum.anna.partners/t/turn-your-ai-agents-apps-
 Review lessons come from Brume on the same builder account
 (`brume/docs/ANNA.md` §12).
 
-## Current decision, 2026-11-21
+## Current decision, 2026-11-29 — build v0.1.3 first, then reply
+
+Anna's Nov 29 reply to the v0.1.2 resubmission is not a rejection — it is a
+co-design prompt: move from *finding* issues to *resolving* them. Their
+example: two event-registration records with the same email but different
+information should be grouped, explained, suggested (which to keep), and
+confirmed by the user; expired records should name the date field and
+validation rule; confirmation should gate the export, with the cleaned copy
+and change log after. Owner decision: build it to a quality the platform
+would feature as an example, re-verify locally, then reply.
+
+v0.1.3 (built 2026-11-29, NOT yet cut or submitted):
+
+- **The resolve queue** (`anna/bundle/groups.js`, new): rows that share a
+  normalised email but disagree are grouped with their differing fields
+  side by side; rows whose newest date is over 365 days old are queued as
+  expired with the date column and rule that aged them out. Exact duplicate
+  rows are still auto-merged — there is nothing to decide.
+- **Repair split by intent** (`bundle/repair.js`): differing same-email rows
+  are no longer silently dropped (first-occurrence-wins would discard
+  information); they surface as review items with `reviewExtraRows`.
+- **Masked model facts**: the model payload gains `reviewItems` —
+  `maskedReviewPayload()` emits labels (A/B/…), column names, day counts
+  and presence flags, capped at 8 groups. **No cell value ever reaches the
+  model** — the grouping facts are masked, so the privacy promise holds in
+  the resolution step, not just the reporting step.
+- **Audited per-item decisions** (`bundle/reading.js`): the contract gains
+  `decisions: [{item, choice, why}]` — the model's call per queue item for
+  the stated purpose. The audit checks the item exists, the choice is one
+  the item allows, and the reason adds no figures or names the payload does
+  not have. A dropped decision falls back to the deterministic rule, never
+  to an unaudited pick. Deterministic rules: duplicate → newest dated row
+  wins, tie → fuller row; expired → keep (a person is never auto-dropped).
+- **Confirm-gated export** (`bundle/app.js` + shell): the queue renders per
+  item with why-flagged, the suggestion (model's audited call or rule) and
+  Keep A / Keep B / Keep both (or Keep / Drop) choices; Apply merges the
+  confirmed picks, re-saves the record with per-decision provenance in the
+  change log, and unlocks Copy/Download. Cap: 20 cards rendered, Apply
+  covers the rest with the same rule.
+- **Freshness check names its date field** (`src/lib/community-health.ts`,
+  regenerated into the bundle): `newest entry, from "joined_at", is N days
+  old — rule: newer than 90 days passes, older than 180 fails`. The
+  deterministic half of Anna's expired-record example; also hardens the
+  web `/community` report.
+- `app.json` → 0.1.3, description rewritten resolve-first; screenshots
+  re-planned around the queue (`resolve-520`, `resolve-390`).
+- Tests: `anna/test/groups.mjs` (new — masking, suggestion ordering, apply
+  provenance), `repair.mjs` (differing-dupe split), `reading.mjs`
+  (decisions contract + audit), `smoke.mjs` (review wire carries no member
+  value), `browser-qa.mjs` (queue renders, export gated until Apply,
+  expired rows with their rule, model decision override + audited
+  fallback, 44px review buttons).
+
+Remaining before resubmit (P0 order): ~~local suites green~~ → ~~real-model
+prompt check~~ → ~~re-record `messy-sponsor-straight` with decisions~~ →
+~~`capture-listing.mjs` (resolve shots)~~ → upload the six screenshots →
+`apps push` + `apps cut 0.1.3` → fresh-install Cloud Agent pass incl. the
+confirm→apply flow → `apps submit-review` re-pin → reply to Anna.
+
+### Verification, 2026-11-29 (local, all green)
+
+- `anna npm test` — 82 unit tests (incl. the new `groups.mjs`: masking,
+  suggestion ordering, apply provenance) + smoke 25 checks (review wire
+  carries no member value; a grounded model decision survives the audit)
+- `anna npm run test:browser` — 30 checks (new: the resolve queue gates the
+  export until Apply; expired rows queue with their date column and rule;
+  a model decision overrides the rule and an unauditable one falls back to
+  it; 44px review buttons in the mobile checklist)
+- Real model (Reflection Beam, own key): 4/4 narrated across
+  messy/stale × sponsor/invite, 0 dropped fields on the final run; the
+  decisions are genuinely purpose-driven — keep the newer, fuller duplicate
+  for sponsor numbers, drop the two 381/411-day rows for sponsor reporting
+  but keep them for invites ("age alone does not make a member dead
+  weight"). The `decisions` output truncated at 4096, so review runs now
+  start at the sync ceiling (8192): `stale/invite` narrates on the first
+  call, no truncation.
+- Recordings re-made (`messy-sponsor-straight` carries a `group-1 → B`
+  decision; `stale-handover-roast` keeps both expired rows) and the six
+  listing images re-captured at 520/390px including
+  `resolve-520`/`resolve-390` — the queue is the money shot.
+- `npx tsc --noEmit`, `npm run test:unit` (109 checks, incl. the shared
+  `community-health` contract), `anna-app validate --strict` — all pass.
+
+### Historical: v0.1.1 rejection, 2026-11-21
 
 Anna rejected v0.1.1 (app 939, version 2400). The developer team's feedback
 identified a missing logo and screenshots, checks too limited to offer useful
 data-specific repair guidance, and an AI role too close to narrating fixed
 validations. They explicitly requested a full Cloud Agent test from a fresh
-install before resubmission. Local QA and listing assets on disk do not meet
-those requirements. No later submission or approval is claimed here.
+install before resubmitting. Local QA and listing assets on disk do not meet
+those requirements.
 
 Do not infer member headcount from distinct emails or attendance from
 registrations. Test substantive diagnosis against real decisions. The

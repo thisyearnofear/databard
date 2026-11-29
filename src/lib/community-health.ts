@@ -218,21 +218,28 @@ export function analyzeCommunityData(header: string[], rows: string[][]): Commun
   const dateCols = columns.filter((c) => c.kind === "date");
   if (dateCols.length > 0) {
     let latest: number | null = null;
+    let latestCol: ColumnReport | null = null;
     for (const c of dateCols) {
       const idx = columns.indexOf(c);
       const m = latestDateMs(rows.map((r) => r[idx] ?? ""));
-      if (m !== null && (latest === null || m > latest)) latest = m;
+      if (m !== null && (latest === null || m > latest)) {
+        latest = m;
+        latestCol = c;
+      }
     }
     if (latest !== null) {
       const daysAgo = Math.round((Date.now() - latest) / 86_400_000);
+      const from = latestCol ? `, from "${latestCol.name}"` : "";
       checks.push({
         id: "freshness", name: "Recently active",
         state: daysAgo <= 90 ? "pass" : daysAgo <= 180 ? "partial" : "fail",
-        detail: daysAgo === 0 ? "newest entry is today" : `newest dated entry is ${daysAgo} day${daysAgo === 1 ? "" : "s"} old`,
+        detail: daysAgo === 0
+          ? `newest entry${from} is today`
+          : `newest entry${from} is ${daysAgo} day${daysAgo === 1 ? "" : "s"} old — rule: newer than 90 days passes, older than 180 fails`,
       });
       if (daysAgo > 90) {
         deductions += daysAgo > 180 ? 20 : 10;
-        findings.push(`The newest entry is ${daysAgo} days old — the list may have quietly stopped being maintained.`);
+        findings.push(`The newest entry${from} is ${daysAgo} days old — the list may have quietly stopped being maintained.`);
         actions.push(daysAgo > 180 ? "Rebuild the capture flow: where do new members land today?" : "Check the export isn't stale — re-export from the source of truth.");
       }
     }

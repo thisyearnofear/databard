@@ -18,6 +18,10 @@ export const PURPOSE_LABELS = {
 // Reasoning models bill hidden thinking against max_tokens — readings
 // succeeded 6/6 at ~3600 on a reasoning model.
 const READING_MAX_TOKENS = 4096;
+// A run with review items asks for per-item decisions on top of the reading
+// — 4096 truncated on every real-model check, so review runs start at the
+// sync ceiling instead of paying the long retry first.
+const REVIEW_MAX_TOKENS = 8192;
 // llm.complete's sync ceiling is 8192; beyond that the SDK delivers the
 // call over the streaming channel with an identical single-result shape,
 // so the long retry stays llm.complete (version-independent).
@@ -104,6 +108,16 @@ export function buildReadingPrompt(payload, tone, purpose) {
       ? "Be dry and savage about THE SPREADSHEET — its state, not the people in it and never the person who keeps it."
       : "Be plain and direct.";
   const purposeLine = PURPOSE_LABELS[purpose] ?? "a general cleanup";
+  const review = payload.reviewItems;
+  const reviewRules = review
+    ? [
+        `- "reviewItems" lists records only you can judge: duplicate groups (rows sharing an email that disagree somewhere) and expired rows. Each row is a MASKED placeholder — a label like "A", never a real value. For this purpose, choose per item which row to keep.`,
+        `- "decisions": one entry per review item you saw — {"item": "<exact id>", "choice": <one of that item's allowed choices>, "why": "<=160 chars, one sentence, only facts the item gives you>}. Choose for the purpose: for invites, the row that can actually be reached and is freshest wins; keep "both" only when two rows are clearly two different people; drop an expired row only when the purpose makes it dead weight.`,
+      ]
+    : [];
+  const decisionsShape = review
+    ? `, "decisions": [{"item": "<exact review item id>", "choice": "<an allowed choice for that item>", "why": "<=160 chars"}]`
+    : "";
   return [
     `You are writing a short reading of a community data-health report for someone whose purpose is ${purposeLine}. ${register}`,
     ``,
@@ -122,9 +136,10 @@ export function buildReadingPrompt(payload, tone, purpose) {
     `- "risk": what goes wrong if they use the list as-is for that purpose.`,
     `- "steps": the order to fix things in for that purpose; name the column a step touches in double quotes when one applies.`,
     `- "priority": order the report's own checks by what to fix first for this purpose — 1 to 4 entries. Each "check" must be copied exactly from the report's checks list; "why" is one short sentence, no new numbers.`,
+    ...reviewRules,
     `- If "sinceLast" is present it is the deterministic diff against the previous check of the same sheet — its numbers count as report numbers; say what moved when it matters for the purpose.`,
     `- Reply with ONLY a JSON object — no prose, no markdown fence:`,
-    `{"headline": "<=100 chars", "verdict": "<=140 chars", "claim": "<=240 chars", "risk": "<=240 chars", "steps": ["<2-3 strings, each <=200 chars>"], "priority": [{"check": "<exact check name>", "why": "<=160 chars"}]}`,
+    `{"headline": "<=100 chars", "verdict": "<=140 chars", "claim": "<=240 chars", "risk": "<=240 chars", "steps": ["<2-3 strings, each <=200 chars>"], "priority": [{"check": "<exact check name>", "why": "<=160 chars"}]${decisionsShape}}`,
   ].join("\n");
 }
 
@@ -180,6 +195,20 @@ export function parseReading(text) {
       return { check: p.check.trim(), why: p.why.trim() };
     });
   }
+  // Optional: the model's call on the review items (duplicate groups and
+  // expired rows). Absent → the deterministic suggestion stands.
+  let decisions = null;
+  if (obj.decisions != null) {
+    if (!Array.isArray(obj.decisions) || obj.decisions.length < 1 || obj.decisions.length > 24) {
+      throw new DraftError("bad decisions");
+    }
+    decisions = obj.decisions.map((d) => {
+      if (!d || typeof d !== "object" || !isStr(d.item, 1, 24) || !isStr(d.choice, 1, 12) || !isStr(d.why, 1, 160)) {
+        throw new DraftError("bad decision entry");
+      }
+      return { item: d.item.trim(), choice: d.choice.trim(), why: d.why.trim() };
+    });
+  }
   return {
     headline: obj.headline.trim(),
     verdict,
@@ -187,6 +216,7 @@ export function parseReading(text) {
     risk: obj.risk.trim(),
     steps: obj.steps.map((p) => p.trim()),
     priority,
+    decisions,
   };
 }
 
@@ -277,6 +307,51 @@ export function auditReading(reading, payload) {
     priority.push(p);
   }
 
+  // The decisions are the model's call on the review items — audited
+  // against the masked payload it saw: the item must exist, the choice
+  // must be one that item allows, and the reason may only use the
+  // payload's figures and names. A dropped decision falls back to the
+  // deterministic suggestion, never to an unaudited pick.
+  const review = payload.reviewItems ?? null;
+  const decisions = [];
+  const reviewNames = new Set(allowedNames);
+  if (review) {
+    for (const g of review.groups ?? []) {
+      reviewNames.add(g.id);
+      for (const r of g.rows ?? []) reviewNames.add(r.label);
+    }
+    for (const s of review.stale ?? []) reviewNames.add(s.id);
+    reviewNames.add("both");
+    reviewNames.add("keep");
+    reviewNames.add("drop");
+  }
+  for (const d of reading.decisions ?? []) {
+    if (!review) {
+      dropped.push({ field: "decisions", reason: `no review items in this report` });
+      continue;
+    }
+    const group = (review.groups ?? []).find((g) => g.id === d.item);
+    const stale = group ? null : (review.stale ?? []).find((s) => s.id === d.item);
+    const item = group ?? stale;
+    if (!item) {
+      dropped.push({ field: "decisions", reason: `unknown review item: "${d.item}"` });
+      continue;
+    }
+    const allowed = group
+      ? [...(group.rows ?? []).map((r) => r.label), "both"]
+      : ["keep", "drop"];
+    if (!allowed.includes(d.choice)) {
+      dropped.push({ field: "decisions", reason: `choice "${d.choice}" not allowed for ${d.item}` });
+      continue;
+    }
+    const reasons = stringViolations(d.why, allowedFigures, reviewNames);
+    if (reasons.length) {
+      dropped.push({ field: "decisions", reason: reasons.join("; ") });
+      continue;
+    }
+    decisions.push(d);
+  }
+
   return {
     reading: {
       headline,
@@ -285,6 +360,7 @@ export function auditReading(reading, payload) {
       risk,
       steps,
       priority: priority.length ? priority : null,
+      decisions: decisions.length ? decisions : null,
     },
     dropped,
     narrated: claim !== null && risk !== null && steps.length > 0,
@@ -311,6 +387,7 @@ async function llmText(anna, prompt, maxTokens) {
  *  Max 2 model calls. */
 export async function readReport(anna, payload, tone, purpose) {
   const base = buildReadingPrompt(payload, tone, purpose);
+  const firstCap = payload.reviewItems ? REVIEW_MAX_TOKENS : READING_MAX_TOKENS;
   const violations = [];
   let useLong = false; // once a reading truncates, later calls go long
 
@@ -322,7 +399,7 @@ export async function readReport(anna, payload, tone, purpose) {
     let parsed;
     try {
       try {
-        parsed = parseReading(await llmText(anna, prompt, useLong ? READING_LONG_MAX_TOKENS : READING_MAX_TOKENS));
+        parsed = parseReading(await llmText(anna, prompt, useLong ? READING_LONG_MAX_TOKENS : firstCap));
       } catch (inner) {
         if (!useLong && inner instanceof DraftError && inner.message.includes("truncated")) {
           // one long retry inside this attempt — it does not consume the

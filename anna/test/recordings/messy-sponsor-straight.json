@@ -1,6 +1,6 @@
 {
   "model": "Beam-1.0-501B-A23B",
-  "recordedAt": "2026-11-24T13:18:31.611Z",
+  "recordedAt": "2026-11-29T21:52:32.662Z",
   "sample": "messy",
   "purpose": "sponsor",
   "tone": "straight",
@@ -8,7 +8,7 @@
     {
       "content": {
         "type": "text",
-        "text": "{\"headline\": \"The list has 9 unique members, not 10 rows.\", \"verdict\": \"Emailable as-is, but its row count overstates unique members for sponsor reporting.\", \"claim\": \"You can report 9 unique members and 9 contactable from 10 rows; 90% of cells are filled and \\\"notes\\\" is at 50%.\", \"risk\": \"Using 10 rows as the member count overstates unique membership by 1; 1 malformed \\\"email\\\" is not deliverable-shaped.\", \"steps\": [\"Merge duplicate \\\"email\\\" rows so membership is reported as 9, not 10.\", \"Fix or remove the malformed \\\"email\\\" before quoting contactable reach.\", \"Fill missing \\\"notes\\\" and \\\"joined_at\\\" cells before quoting record completeness.\"], \"priority\": [{\"check\": \"No duplicate members\", \"why\": \"Duplicate emails inflate the member count used for sponsor reporting.\"}, {\"check\": \"Emails are deliverable-shaped\", \"why\": \"Malformed emails make contact counts unreliable for sponsor reporting.\"}, {\"check\": \"Fields filled in\", \"why\": \"Missing fields weaken the completeness numbers quoted to sponsors.\"}, {\"check\": \"Recently active\", \"why\": \"The newest dated entry is 53 days old, so activity claims need care.\"}]}"
+        "text": "{\"headline\": \"Member count is 9, not 10: one \\\"email\\\" is duplicated.\", \"verdict\": \"Healthy enough to report, but deduplicate \\\"email\\\" before quoting member count to a sponsor.\", \"claim\": \"You can report 9 unique members and 9 contactable members from 10 rows; 90% of cells are filled and the newest entry is 58 days old.\", \"risk\": \"Quoting 10 as members overstates the count by one duplicate \\\"email\\\"; one malformed \\\"email\\\" can bounce; \\\"notes\\\" is only 50% complete.\", \"steps\": [\"Deduplicate by \\\"email\\\" and report 9 unique members instead of 10.\", \"Correct or remove malformed \\\"email\\\" values before any sponsor send.\", \"Fill missing \\\"notes\\\" cells if the sponsor needs member context.\"], \"priority\": [{\"check\": \"No duplicate members\", \"why\": \"The duplicate \\\"email\\\" inflates the member count.\"}, {\"check\": \"Emails are deliverable-shaped\", \"why\": \"A malformed \\\"email\\\" can bounce if the sponsor contacts members.\"}, {\"check\": \"Fields filled in\", \"why\": \"\\\"notes\\\" is only half complete, leaving member records partly blank.\"}], \"decisions\": [{\"item\": \"group-1\", \"choice\": \"B\", \"why\": \"Row B is newer (80 days old) and has no empty cells, while row A is 108 days old and missing \\\"notes\\\".\"}]}"
       },
       "stopReason": "endTurn"
     }

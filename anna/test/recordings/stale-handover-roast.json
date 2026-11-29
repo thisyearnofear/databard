@@ -1,6 +1,6 @@
 {
   "model": "Beam-1.0-501B-A23B",
-  "recordedAt": "2026-11-24T13:19:01.816Z",
+  "recordedAt": "2026-11-29T21:52:54.780Z",
   "sample": "stale",
   "purpose": "handover",
   "tone": "roast",
@@ -8,7 +8,7 @@
     {
       "content": {
         "type": "text",
-        "text": "{\"headline\":\"The spreadsheet has 7 names and 5 working emails, all at least 231 days old.\",\"verdict\":\"Hand it over as a stale 7-row artifact with 5 usable emails, not as a current member list.\",\"claim\":\"You can truthfully transfer 7 unique rows with no empty cells and no duplicate emails, but only 5 of those emails are usable and the newest joined date is 231 days old.\",\"risk\":\"The recipient may treat 7 names as active members, email 2 malformed addresses, and plan around a list whose newest joined date is 231 days old.\",\"steps\":[\"Fix or remove the 2 malformed values in \\\"email\\\" before anyone sends or quotes counts.\",\"Rebuild the capture flow; the newest \\\"joined\\\" date is 231 days old.\",\"Hand over only the 5 contactable rows until the capture flow is rebuilt.\"],\"priority\":[{\"check\":\"Emails are deliverable-shaped\",\"why\":\"Handing over bad email values makes the list unusable for contact.\"},{\"check\":\"Recently active\",\"why\":\"The newest dated entry is 231 days old, so the handoff is stale.\"}]}"
+        "text": "{\"headline\":\"Hand over 5 reachable emails; 2 are malformed and no row is newer than 231 days.\",\"verdict\":\"Contact sheet with 5 deliverable addresses, not a current roster: newest entry is 231 days old.\",\"claim\":\"You can truthfully hand over 7 named rows and 5 deliverable-shaped emails; 2 emails are malformed and all entries are at least 231 days old.\",\"risk\":\"Recipient may send to 2 malformed addresses and mistake 2 rows older than 365 days for active members, because the newest entry is 231 days old.\",\"steps\":[\"Fix or remove the 2 malformed addresses in \\\"email\\\" before handoff.\",\"Drop or flag the 2 rows whose \\\"joined\\\" date is older than 365 days.\",\"Rebuild capture so \\\"joined\\\" gets entries newer than 231 days; otherwise label the handover as stale.\"],\"priority\":[{\"check\":\"Emails are deliverable-shaped\",\"why\":\"Handoff fails if 2 of 7 addresses are malformed.\"},{\"check\":\"Recently active\",\"why\":\"A recipient should not treat a 231-day-old newest entry as current.\"}],\"decisions\":[{\"item\":\"stale-1\",\"choice\":\"drop\",\"why\":\"Its newest date in \\\"joined\\\" is 411 days old, beyond the 365-day expired rule.\"},{\"item\":\"stale-2\",\"choice\":\"drop\",\"why\":\"Its newest date in \\\"joined\\\" is 381 days old, beyond the 365-day expired rule.\"}]}"
       },
       "stopReason": "endTurn"
     }

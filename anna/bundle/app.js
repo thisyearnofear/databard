@@ -10,7 +10,8 @@ import {
   SAMPLES,
 } from "./community-health.js";
 import { reportPayload, readReport, TONES, PURPOSES, PURPOSE_LABELS, quotaMessage } from "./reading.js";
-import { planRepair } from "./repair.js";
+import { planRepair, toCsv } from "./repair.js";
+import { planReview, maskedReviewPayload, suggest, applyDecisions } from "./groups.js";
 import { snapshotOf, diffSnapshots } from "./compare.js";
 import {
   readActiveTask,
@@ -62,6 +63,12 @@ const els = {
   doc: $("result-doc"),
   btnCopy: $("btn-copy"),
   btnAgain: $("btn-again"),
+  reviewBlock: $("review-block"),
+  reviewSummary: $("review-summary"),
+  reviewQueue: $("review-queue"),
+  btnReviewAcceptAll: $("btn-review-accept-all"),
+  btnReviewApply: $("btn-review-apply"),
+  reviewStatus: $("review-status"),
   repairBlock: $("repair-block"),
   repairSummary: $("repair-summary"),
   repairChanges: $("repair-changes"),
@@ -90,6 +97,13 @@ let cleanCsv = null; // cleaned copy of the sheet in this session only
 let cleanKey = null; // record.at the cleaned copy belongs to
 let lastRecord = null;
 let pendingRecord = null;
+// The review queue lives in this session only — the rows it indexes never
+// reach Anna storage, so a closed window loses the queue (the applied change
+// log is already saved in the record) and nothing else.
+let repairPlan = null; // planRepair output: header + auto-cleaned rows
+let review = null; // planReview output over repairPlan.rows
+let reviewState = null; // { decisions: { itemId: choice } }
+const MAX_QUEUE_SHOWN = 20;
 
 function showScreen(name) {
   for (const [key, el] of Object.entries(els.screens)) el.hidden = key !== name;
@@ -272,7 +286,7 @@ function wire() {
   for (const b of els.purposeBtns) b.onclick = () => setPurpose(b.dataset.purpose);
   els.btnAgain.onclick = () => showScreen("input");
   els.btnReadingRetry.onclick = () => {
-    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair);
+    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair, lastContext.review);
   };
   els.btnCancelRun.onclick = () => { activeRunId = null; showScreen("input"); };
   els.btnSaveRetry.onclick = async () => {
@@ -285,12 +299,14 @@ function wire() {
   };
   els.btnErrorHome.onclick = () => showScreen("input");
   els.btnErrorRetry.onclick = () => {
-    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair);
+    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair, lastContext.review);
     else showScreen("input");
   };
-  els.btnLast.onclick = () => { if (lastRecord) renderResult(lastRecord); };
+  els.btnLast.onclick = () => { if (lastRecord) renderResult(lastRecord, false); };
   els.btnRepairCopy.onclick = copyCleanCsv;
   els.btnRepairDownload.onclick = downloadCleanCsv;
+  els.btnReviewAcceptAll.onclick = onAcceptAllSuggestions;
+  els.btnReviewApply.onclick = () => onApplyDecisions();
   els.btnCopy.onclick = () => {
     if (!currentResult) return;
     navigator.clipboard?.writeText(resultAsText(currentResult)).then(
@@ -347,14 +363,18 @@ function wire() {
     const report = analyzeCommunityData(header, rows);
     const payload = reportPayload(report);
     const repair = planRepair(header, rows);
-    lastContext = { payload, tone, purpose, repair };
-    runReading(payload, tone, purpose, repair);
+    // The review queue is built over the auto-repaired rows: rows that share
+    // an email but disagree, and rows expired past a year — a person decides.
+    const dateCols = report.columns.filter((c) => c.kind === "date").map((c) => c.name);
+    const rev = planReview(repair.header, repair.rows, dateCols);
+    lastContext = { payload, tone, purpose, repair, review: rev, dateCols };
+    runReading(payload, tone, purpose, repair, rev);
   };
 }
 
 // ── run ─────────────────────────────────────────────────────────────────
 
-async function runReading(payload, runTone, runPurpose, repair = null) {
+async function runReading(payload, runTone, runPurpose, repair = null, rev = null) {
   const runId = `run-${Date.now()}`;
   activeRunId = runId;
   els.feed.replaceChildren();
@@ -363,8 +383,14 @@ async function runReading(payload, runTone, runPurpose, repair = null) {
   showScreen("run");
 
   // The cleaned copy lives in this session only — the record carries the
-  // change log (counts and column names), never a row.
-  cleanCsv = repair?.csv ?? null;
+  // change log (counts and column names), never a row. When the sheet has
+  // review items, the export waits for the user's confirmations instead of
+  // shipping first-occurrence-wins merges.
+  repairPlan = repair ?? null;
+  review = rev ?? null;
+  reviewState = review && review.items.length ? { decisions: {} } : null;
+  const pendingReview = Boolean(reviewState);
+  cleanCsv = pendingReview ? null : repair?.csv ?? null;
   cleanKey = null;
   const repairSummary = repair
     ? {
@@ -373,18 +399,31 @@ async function runReading(payload, runTone, runPurpose, repair = null) {
         before: repair.before,
         after: repair.after,
         duplicateCount: repair.duplicateCount,
+        reviewExtraRows: repair.reviewExtraRows ?? 0,
         emptyDropped: repair.emptyDropped,
+        pendingReview,
       }
     : null;
+  if (pendingReview) {
+    feed("review", `${review.items.length} record${review.items.length === 1 ? "" : "s"} need your call before export`);
+  }
 
   // Compare with the previous saved check of the same sheet. The diff is
   // computed here; it rides inside the model payload so its numbers may be
   // cited — and audited — like any other report figure. A different sheet
-  // yields no diff rather than a meaningless one.
+  // yields no diff rather than a meaningless one. The masked review facts
+  // ride the same way: the model reasons over labels and day counts, never
+  // over a member's values.
   const prev = await readLastReading(anna).catch(() => null);
   const since = prev?.payload
     ? diffSnapshots(snapshotOf(prev.payload, prev.at), snapshotOf(payload))
     : null;
+  const masked = pendingReview ? maskedReviewPayload(review) : null;
+  const modelPayload = {
+    ...payload,
+    ...(since ? { sinceLast: since } : {}),
+    ...(masked ? { reviewItems: masked } : {}),
+  };
   if (since) {
     feed("since", since.changed
       ? `${since.entries.length} change${since.entries.length === 1 ? "" : "s"} since your check ${sinceAgo(since.days)}`
@@ -394,7 +433,7 @@ async function runReading(payload, runTone, runPurpose, repair = null) {
   try {
     await writeCheckpoint(anna, { v: 1, id: runId, stage: "reading", tone: runTone, purpose: runPurpose, payload }).catch(() => {});
     feed("drafting", `asking the model for a reading for ${PURPOSE_LABELS[runPurpose] ?? "this purpose"}`);
-    const out = await readReport(anna, since ? { ...payload, sinceLast: since } : payload, runTone, runPurpose);
+    const out = await readReport(anna, modelPayload, runTone, runPurpose);
     if (activeRunId !== runId) return;
 
     const record = {
@@ -459,7 +498,7 @@ function el(tag, cls, text) {
   return e;
 }
 
-function renderResult(record) {
+function renderResult(record, live = true) {
   const { payload, reading, narrated } = record;
   els.btnReadingRetry.hidden = !record.quotaNote;
   els.scorePill.textContent = `${payload.score}`;
@@ -554,8 +593,194 @@ function renderResult(record) {
   els.doc.append(table);
 
   currentResult = record;
+  renderReview(record, live);
   renderRepair(record);
   showScreen("result");
+}
+
+// ── review queue — resolve, don't just find ──────────────────────────────
+
+/** One-line truncation for in-window comparison cells (the user sees the
+ *  real values; the model never does). */
+function shortCell(value, max = 60) {
+  const s = String(value ?? "").trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s || "—";
+}
+
+/** The model's audited decision for an item, or null. */
+function modelDecisionFor(record, item) {
+  const d = (record?.reading?.decisions ?? []).find((x) => x.item === item.id);
+  return d ?? null;
+}
+
+function reviewChoiceButtons(item, current, onChange) {
+  const wrap = el("div", "review-choices");
+  wrap.role = "group";
+  wrap.setAttribute("aria-label", `Choice for ${item.id}`);
+  const choices = item.kind === "stale"
+    ? [["keep", "Keep"], ["drop", "Drop"]]
+    : [...item.rows.map((r) => [r.label, `Keep ${r.label}`]), ["both", "Keep both"]];
+  for (const [value, label] of choices) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `review-choice${current === value ? " on" : ""}`;
+    b.textContent = label;
+    b.dataset.choice = value;
+    b.onclick = () => {
+      reviewState.decisions[item.id] = value;
+      for (const other of wrap.children) other.classList.toggle("on", other.dataset.choice === value);
+      onChange?.();
+    };
+    wrap.append(b);
+  }
+  return wrap;
+}
+
+/** The queue: why each record is flagged, the masked facts behind the
+ *  suggestion, and the choice the user confirms. Cards show real values —
+ *  in-window only; the model only ever saw labels and day counts. */
+function renderReview(record, live = true) {
+  const items = live ? review?.items ?? [] : [];
+  els.reviewBlock.hidden = !items.length;
+  els.reviewStatus.hidden = true;
+  els.btnReviewApply.hidden = !items.length;
+  els.btnReviewAcceptAll.hidden = !items.length;
+  if (!items.length) return;
+
+  els.reviewSummary.textContent =
+    `${items.length} record${items.length === 1 ? "" : "s"} need your call — nothing is merged until you confirm.`;
+  els.reviewQueue.replaceChildren();
+
+  const shown = items.slice(0, MAX_QUEUE_SHOWN);
+  for (const item of shown) {
+    const card = el("div", "review-card");
+    const head = el("p", "review-card-head");
+    const s = suggest(item);
+    const md = modelDecisionFor(record, item);
+
+    if (item.kind === "duplicate") {
+      head.append(
+        el("span", "kicker", `Duplicate — same "${item.keyColumn}"`),
+        document.createTextNode(
+          `These ${item.memberIdx.length} rows share an email but disagree in ${item.differing.length} column${item.differing.length === 1 ? "" : "s"}.`,
+        ),
+      );
+      card.append(head);
+
+      // the differing fields, side by side — real values, this window only
+      const table = el("table", "diff-table");
+      const thead = el("tr");
+      thead.append(el("th", "", "column"));
+      for (const r of item.rows) thead.append(el("th", "", r.label));
+      table.append(thead);
+      for (const col of item.differing) {
+        const tr = el("tr");
+        tr.append(el("td", "col-name", col));
+        for (const r of item.rows) {
+          const cells = repairPlan?.rows?.[r.index] ?? [];
+          const idx = repairPlan?.header?.indexOf(col) ?? -1;
+          const isPick = md ? md.choice === r.label : s.choice === r.label;
+          tr.append(el("td", isPick ? "pick" : "", shortCell(cells[idx])));
+        }
+        table.append(tr);
+      }
+      card.append(table);
+      if (item.memberIdx.length > item.rows.length) {
+        card.append(el("p", "review-more",
+          `+${item.memberIdx.length - item.rows.length} more row${item.memberIdx.length - item.rows.length === 1 ? "" : "s"} share this email — your choice covers them too.`));
+      }
+    } else {
+      head.append(
+        el("span", "kicker", "Expired record"),
+        document.createTextNode(
+          `The newest date in this row, in "${item.dateColumn}", is ${item.daysOld} days old (${s.rule}).`,
+        ),
+      );
+      card.append(head);
+    }
+
+    const why = el("p", "review-why");
+    const choice = md?.choice ?? s.choice;
+    const reason = md?.why ?? s.rule;
+    why.append(
+      document.createTextNode("Suggested: "),
+      el("strong", "", `${item.kind === "stale" ? choice : `keep ${choice}`}`),
+      document.createTextNode(` — ${reason}${md ? " (the model's call for this purpose)" : ""}`),
+    );
+    card.append(why);
+
+    reviewState.decisions[item.id] = choice;
+    card.append(reviewChoiceButtons(item, choice, () => {
+      els.reviewStatus.hidden = false;
+      els.reviewStatus.textContent = "Choice changed — press Apply to merge.";
+    }));
+    els.reviewQueue.append(card);
+  }
+
+  if (items.length > shown.length) {
+    els.reviewQueue.append(el("p", "review-more",
+      `+${items.length - shown.length} more — Apply covers them with the same rule.`));
+  }
+  els.btnReviewApply.textContent = `Apply ${items.length} decision${items.length === 1 ? "" : "s"}`;
+}
+
+function onAcceptAllSuggestions() {
+  if (!review) return;
+  for (const item of review.items) reviewState.decisions[item.id] = suggest(item).choice;
+  for (const b of els.reviewQueue.querySelectorAll(".review-choice")) {
+    b.classList.remove("on");
+  }
+  // re-mark the suggested button on each card
+  for (const item of review.items.slice(0, MAX_QUEUE_SHOWN)) {
+    const card = els.reviewQueue.querySelector(`[aria-label="Choice for ${item.id}"]`);
+    const want = reviewState.decisions[item.id];
+    for (const b of card?.children ?? []) {
+      if (b.dataset?.choice === want) b.classList.add("on");
+    }
+  }
+  els.reviewStatus.hidden = false;
+  els.reviewStatus.textContent = "All suggestions accepted — press Apply to merge.";
+}
+
+/** Confirm → merge → the cleaned copy unlocks. The applied change log
+ *  (with per-decision provenance) is saved back into the record; the rows
+ *  themselves still never leave this session. */
+async function onApplyDecisions() {
+  if (!review || !repairPlan || !currentResult || !reviewState) return;
+  const record = currentResult;
+  const autoChanges = repairPlan.changes.filter((c) => c.kind !== "review");
+  const out = applyDecisions(review, repairPlan.rows, reviewState.decisions, autoChanges);
+  cleanCsv = toCsv(repairPlan.header, out.rows);
+  cleanKey = record.at;
+
+  const afterCells = out.rows.reduce((n, r) => n + r.filter((c) => c !== "").length, 0);
+  const decisionSummary = out.removed > 0
+    ? `${out.confirmed} confirmed decision${out.confirmed === 1 ? "" : "s"} · ${repairPlan.before.rows} → ${out.rows.length} rows`
+    : "All records kept — no rows removed";
+  record.repair = {
+    ...record.repair,
+    summary: decisionSummary,
+    changes: out.changes,
+    after: { rows: out.rows.length, filledCells: afterCells },
+    pendingReview: false,
+  };
+
+  els.reviewQueue.replaceChildren();
+  els.reviewQueue.append(el("p", "review-more",
+    `Applied — ${out.confirmed} decision${out.confirmed === 1 ? "" : "s"} confirmed, ${out.removed} row${out.removed === 1 ? "" : "s"} removed.`));
+  els.btnReviewApply.hidden = true;
+  els.btnReviewAcceptAll.hidden = true;
+  els.reviewStatus.hidden = true;
+
+  renderRepair(record);
+  // keep the saved record in step with what was actually applied
+  try {
+    await saveReading(anna, record);
+    els.saveWarn.hidden = true;
+  } catch {
+    pendingRecord = record;
+    els.saveWarn.hidden = false;
+  }
 }
 
 /** The since-last-check strip: a deterministic diff of this run against the
@@ -583,7 +808,8 @@ function renderSince(record) {
 }
 
 /** The cleaned-copy block: the change log always shows; copy/download only
- *  when this session still holds the cleaned file (rows are never stored). */
+ *  when this session still holds the cleaned file (rows are never stored).
+ *  With review items pending, the export waits for confirmation. */
 function renderRepair(record) {
   const r = record?.repair;
   els.repairBlock.hidden = !r;
@@ -595,6 +821,9 @@ function renderRepair(record) {
   const canSave = Boolean(cleanCsv) && cleanKey === record.at;
   els.btnRepairCopy.hidden = !canSave;
   els.btnRepairDownload.hidden = !canSave;
+  if (!canSave && r.pendingReview) {
+    els.repairChanges.append(el("li", "", "The cleaned copy unlocks once you apply the decisions above."));
+  }
 }
 
 function repairStatus(msg) {

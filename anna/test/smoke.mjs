@@ -115,7 +115,37 @@ ok("both form factors", manifest.ui?.form_factors?.includes("desktop") && manife
     p.includes("Do not invent facts about the community"));
 }
 
-// ── 6. truncation retry + thinking off ───────────────────────────────────
+// ── 6. the review queue: masked facts only, decisions audited ───────────
+{
+  const { planReview, maskedReviewPayload } = await import("../bundle/groups.js");
+  const { planRepair } = await import("../bundle/repair.js");
+  const report = analyzeCommunityData(header, rows);
+  const repair = planRepair(header, rows);
+  const dateCols = report.columns.filter((c) => c.kind === "date").map((c) => c.name);
+  const rev = planReview(repair.header, repair.rows, dateCols);
+  ok("the messy sample queues its duplicate group, not auto-merges it",
+    rev.items.filter((i) => i.kind === "duplicate").length === 1 && repair.reviewExtraRows === 1);
+
+  const masked = maskedReviewPayload(rev);
+  const withReview = { ...payload, reviewItems: masked };
+  const decide = () => ({
+    content: { type: "text", text: JSON.stringify({
+      ...cleanReading,
+      decisions: [{ item: "group-1", choice: "B", why: 'Row B is fresher in "joined_at" and carries the "notes" copy.' }],
+    }) },
+    stopReason: "endTurn",
+  });
+  const anna = fakeAnna({ llm: decide });
+  const out = await readReport(anna, withReview, "straight", "invite");
+  ok("a grounded model decision survives the audit", out.reading?.decisions?.length === 1 && out.reading.decisions[0].choice === "B");
+
+  const wire = JSON.stringify(anna.calls.llm);
+  const emails = rows.flat().filter((c) => c.includes("@"));
+  ok("no member value reaches the model on the review path",
+    emails.every((e) => !wire.includes(e)) && wire.includes("group-1"));
+}
+
+// ── 7. truncation retry + thinking off ───────────────────────────────────
 {
   let n = 0;
   const anna = fakeAnna({

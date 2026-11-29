@@ -4,8 +4,11 @@
 // column names only, never a cell value, so it is safe to save alongside
 // the reading.
 //
-// This is the answer to "checks too limited to offer useful data-specific
-// repair guidance": the advice names the column and the number of rows it
+// Dedupe is split by intent: rows that are identical after normalisation
+// are merged automatically (nothing to decide), but rows that share an
+// email and DISAGREE somewhere are a business decision — they stay in the
+// sheet and surface in the review queue (groups.js) instead of being
+// silently dropped. The advice names the column and the number of rows it
 // touches, and the person gets the fixed file, without rows leaving the
 // iframe.
 
@@ -113,33 +116,59 @@ export function planRepair(header, rows) {
     );
   }
 
-  // 4. dedupe — by email when present, otherwise by whole row
+  // 4. dedupe — exact copies only. Rows that share an email but disagree
+  //    somewhere are NOT merged here: first-occurrence-wins would silently
+  //    discard information. They surface as review items instead (see
+  //    groups.planReview), and the user decides.
   const seen = new Set();
   const unique = [];
-  let duplicates = 0;
+  let duplicates = 0; // exact copies merged automatically
+  let reviewExtra = 0; // same key, different content — needs a decision
+  const emailKeyed = emailIdx >= 0;
+  const byKey = new Map();
   for (const cells of nonEmpty) {
-    const key = emailIdx >= 0 && cells[emailIdx]
-      ? `e:${cells[emailIdx]}`
-      : `r:${rowSignature(cells)}`;
-    if (seen.has(key)) {
-      duplicates += 1;
+    if (!emailKeyed) {
+      const key = `r:${rowSignature(cells)}`;
+      if (seen.has(key)) {
+        duplicates += 1;
+        continue;
+      }
+      seen.add(key);
+      unique.push(cells);
       continue;
     }
-    seen.add(key);
+    const key = cells[emailIdx] ? `e:${cells[emailIdx]}` : `r:${rowSignature(cells)}`;
+    const sig = `r:${rowSignature(cells)}`;
+    if (seen.has(sig)) {
+      duplicates += 1; // byte-identical row — safe to merge silently
+      continue;
+    }
+    seen.add(sig);
+    if (cells[emailIdx]) {
+      if (byKey.has(key)) reviewExtra += 1; // a disagreement → review queue
+      else byKey.set(key, unique.length);
+    }
     unique.push(cells);
   }
   push(
     "duplicate",
     emailIdx >= 0 ? cleanHeader[emailIdx] || "email" : null,
     duplicates,
-    emailIdx >= 0
-      ? `Removed ${duplicates} duplicate row${duplicates === 1 ? "" : "s"} by "${cleanHeader[emailIdx] || "email"}"`
-      : `Removed ${duplicates} exact duplicate row${duplicates === 1 ? "" : "s"}`,
+    `Removed ${duplicates} exact duplicate row${duplicates === 1 ? "" : "s"}`,
   );
+  if (reviewExtra > 0) {
+    push(
+      "review",
+      emailIdx >= 0 ? cleanHeader[emailIdx] || "email" : null,
+      reviewExtra,
+      `${reviewExtra} row${reviewExtra === 1 ? " share" : "s share"} an email but ${reviewExtra === 1 ? "disagrees" : "disagree"} with an earlier record — decide below before export`,
+    );
+  }
 
   const afterCells = unique.reduce((n, r) => n + r.filter((c) => c !== "").length, 0);
-  // "invalid-email" is a note, not a fix — it does not count as a change
-  const fixes = changes.filter((c) => c.kind !== "invalid-email").length;
+  // "invalid-email" and "review" are notes, not fixes — they count as things
+  // that still need a person, not as changes this pass made
+  const fixes = changes.filter((c) => c.kind !== "invalid-email" && c.kind !== "review").length;
   const changed = fixes > 0;
   const notes = changes.length - fixes;
 
@@ -157,6 +186,7 @@ export function planRepair(header, rows) {
     before: { rows: beforeRows, filledCells: beforeCells },
     after: { rows: unique.length, filledCells: afterCells },
     duplicateCount: duplicates,
+    reviewExtraRows: reviewExtra,
     emptyDropped,
   };
 }

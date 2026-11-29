@@ -80,6 +80,20 @@ test("dedupes by whole row when the sheet has no email column", () => {
   assert.equal(out.rows.length, 2);
 });
 
+test("same-email rows that disagree are NOT silently merged — they need a person", () => {
+  const out = planRepair(["name", "email", "city"], [
+    ["Ada", "ada@example.org", "London"],
+    ["Ada", "ada@example.org", "Leeds"],
+  ]);
+  assert.equal(out.rows.length, 2); // both stay
+  assert.equal(out.duplicateCount, 0); // nothing was exact
+  assert.equal(out.reviewExtraRows, 1);
+  const note = out.changes.find((c) => c.kind === "review");
+  assert.match(note.text, /share[s]? an email but/);
+  assert.equal(out.changed, false); // the note is a need, not a fix
+  assert.match(out.summary, /No automatic fix/);
+});
+
 test("pads ragged rows to the header width", () => {
   const out = planRepair(header, [["Ada", "a@b.co"]]);
   assert.deepEqual(out.rows[0], ["Ada", "a@b.co", ""]);

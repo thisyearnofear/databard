@@ -73,6 +73,22 @@ const ALL_BAD = JSON.stringify({
   risk: "88% also invented",
   steps: ["77% invented"],
 });
+const GOOD_DECIDES_A = JSON.stringify({
+  headline: "The \"email\" column is the whole story",
+  verdict: "Sendable once the \"email\" duplicate is merged.",
+  claim: "You can defend 9 unique members once the 1 duplicate in \"email\" is merged.",
+  risk: "Sending as-is bounces the 1 malformed address and double-counts a member.",
+  steps: ["Merge the duplicate rows in \"email\".", "Fix the malformed entry in \"email\"."],
+  decisions: [{ item: "group-1", choice: "A", why: "The \"notes\" the second copy added matter for sponsor numbers." }],
+});
+const BAD_DECIDES_C = JSON.stringify({
+  headline: "The \"email\" column is the whole story",
+  verdict: "Sendable once the \"email\" duplicate is merged.",
+  claim: "You can defend 9 unique members once the 1 duplicate in \"email\" is merged.",
+  risk: "Sending as-is bounces the 1 malformed address and double-counts a member.",
+  steps: ["Merge the duplicate rows in \"email\".", "Fix the malformed entry in \"email\"."],
+  decisions: [{ item: "group-1", choice: "C", why: "Not a real choice." }],
+});
 
 const pickSample = async (i = 0) => {
   await ev(`[...document.querySelectorAll(".sample-btn")][${i}].click()||true`);
@@ -445,7 +461,7 @@ try {
     const cssText = await ev(`[...document.styleSheets].flatMap(s=>{try{return [...s.cssRules].map(r=>r.cssText)}catch{return []}}).join("\\n")`);
     assert.ok(cssText.includes("--anna-safe-area-top"), "safe-area custom property missing");
     assert.ok(cssText.includes("safe-area-inset-top"), "env() fallback missing");
-    const small = await ev(`[...document.querySelectorAll(".purpose,.tone,.ghost-btn,.sample-btn,.file-btn,.textlink,.primary")]
+    const small = await ev(`[...document.querySelectorAll(".purpose,.tone,.ghost-btn,.sample-btn,.file-btn,.textlink,.primary,.review-choice")]
       .filter(n=>n.offsetParent!==null)
       .map(n=>({id:n.id||n.className,h:Math.round(n.getBoundingClientRect().height)}))
       .filter(x=>x.h<44)`);
@@ -453,7 +469,7 @@ try {
     await cli("set", "viewport", "1024", "800");
   });
 
-  await ok("the cleaned copy renders with a change log and no cell values", async () => {
+  await ok("the resolve queue gates the export until decisions are confirmed", async () => {
     await fresh();
     await post("/__script", { responses: [{ text: GOOD }] });
     await waitScreen("screen-input");
@@ -461,14 +477,36 @@ try {
     await pickPurpose();
     await clickRun();
     await waitScreen("screen-result", 80);
-    assert.equal(await ev('document.getElementById("repair-block").hidden'), false, "repair block hidden");
-    const summary = await ev('document.getElementById("repair-summary").textContent');
-    assert.ok(summary.trim().length > 0, "empty repair summary");
+    // the queue is there, the export is not
+    assert.equal(await ev('document.getElementById("review-block").hidden'), false, "review block hidden");
+    const summary = await ev('document.getElementById("review-summary").textContent');
+    assert.ok(/need your call/.test(summary), summary);
+    assert.equal(await ev('document.getElementById("btn-repair-copy").hidden'), true, "copy offered before confirm");
+    assert.equal(await ev('document.getElementById("btn-repair-download").hidden'), true, "download offered before confirm");
+    const cards = await ev('document.querySelectorAll("#review-queue .review-card").length');
+    assert.equal(cards, 1, "the messy sample has exactly one duplicate group");
+    const card = await ev('document.querySelector("#review-queue .review-card").textContent');
+    assert.ok(/Duplicate — same "email"/.test(card), "why-flagged line missing");
+    assert.ok(/2026-09-11/.test(card), "the differing values are shown in-window");
+    assert.ok(/Suggested: keep/.test(card), "suggestion missing");
+    // three choices, the suggested one marked
+    const choices = await ev(`[...document.querySelectorAll("#review-queue .review-choice")].map(b=>b.dataset.choice+":"+(b.classList.contains("on")?"on":"-"))`);
+    assert.deepEqual(choices, ["A:-", "B:on", "both:-"]);
+    // the model only ever saw masked facts
+    const wire = JSON.stringify((await post("/__dump")).llmCalls);
+    assert.ok(wire.includes("group-1"), "the masked review items must reach the model");
+    assert.ok(!wire.includes("amara.osei"), "a member email reached the model");
+    // change a choice, apply, and the export unlocks
+    await ev(`[...document.querySelectorAll("#review-queue .review-choice")].find(b=>b.dataset.choice==="both").click()`);
+    await ev('document.getElementById("btn-review-apply").click()');
+    await sleep(500);
+    assert.equal(await ev('document.getElementById("btn-repair-copy").hidden'), false, "copy stays gated after apply");
+    assert.equal(await ev('document.getElementById("btn-repair-download").hidden'), false, "download stays gated after apply");
+    const applied = await ev('document.getElementById("review-queue").textContent');
+    assert.ok(/Applied/.test(applied), "applied note missing");
     const items = await ev('[...document.querySelectorAll("#repair-changes li")].map(n=>n.textContent)');
-    assert.ok(items.length > 0, "no change log entries");
     assert.ok(!items.join(" ").includes("@"), "change log leaked an email");
-    assert.equal(await ev('document.getElementById("btn-repair-copy").hidden'), false, "copy button hidden");
-    // reopening the saved record keeps the log but not the rows
+    // reopening the saved record keeps the log but not the rows, and no queue
     await cli("open", "about:blank");
     await sleep(300);
     await cli("open", BASE);
@@ -478,6 +516,51 @@ try {
     await waitScreen("screen-result", 40);
     assert.equal(await ev('document.getElementById("repair-block").hidden'), false, "restored log hidden");
     assert.equal(await ev('document.getElementById("btn-repair-download").hidden'), true, "download offered without rows");
+    assert.equal(await ev('document.getElementById("review-block").hidden'), true, "queue must not render without session rows");
+  });
+
+  await ok("expired rows queue with their date column and rule, and Apply keeps them by default", async () => {
+    await fresh();
+    await post("/__script", { responses: [{ text: GOOD }] });
+    await waitScreen("screen-input");
+    await pickSample(2); // the stale society list
+    await pickPurpose();
+    await clickRun();
+    await waitScreen("screen-result", 80);
+    const staleCards = await ev(`[...document.querySelectorAll("#review-queue .review-card")].filter(c=>/Expired record/.test(c.textContent)).length`);
+    assert.ok(staleCards >= 2, `expected the expired rows to queue, got ${staleCards}`);
+    const rule = await ev('document.querySelector("#review-queue .review-card").textContent');
+    assert.ok(/in "joined", is \d+ days old/.test(rule), "date column and age missing");
+    assert.ok(/never dropped automatically/.test(rule), "the keep-rule is not stated");
+    await ev('document.getElementById("btn-review-apply").click()');
+    await sleep(500);
+    assert.equal(await ev('document.getElementById("btn-repair-copy").hidden'), false, "export stays gated");
+    const finalSummary = await ev('document.getElementById("repair-summary").textContent');
+    assert.ok(/no rows removed/.test(finalSummary), finalSummary);
+  });
+
+  await ok("a model decision overrides the rule; an unauditable one falls back to it", async () => {
+    // a grounded model pick survives the audit and shows as the model's call
+    await fresh();
+    await post("/__script", { responses: [{ text: GOOD_DECIDES_A }, { text: GOOD_DECIDES_A }] });
+    await waitScreen("screen-input");
+    await pickSample(0);
+    await pickPurpose();
+    await clickRun();
+    await waitScreen("screen-result", 80);
+    let card = await ev('document.querySelector("#review-queue .review-card").textContent');
+    assert.ok(/Suggested: keep A/.test(card), "the model's pick missing");
+    assert.ok(/the model's call/.test(card), "provenance missing");
+    // an invalid choice is dropped by the audit — the deterministic rule stands
+    await fresh();
+    await post("/__script", { responses: [{ text: BAD_DECIDES_C }, { text: BAD_DECIDES_C }] });
+    await waitScreen("screen-input");
+    await pickSample(0);
+    await pickPurpose();
+    await clickRun();
+    await waitScreen("screen-result", 80);
+    card = await ev('document.querySelector("#review-queue .review-card").textContent');
+    assert.ok(/Suggested: keep B/.test(card), "the audited-out decision did not fall back to the rule");
   });
 
   await ok("a second check of the same sheet shows what moved — and a third says nothing did", async () => {

@@ -28,8 +28,14 @@ async function waitScreen(id, tries = 60) {
   throw new Error(`screen ${id} never appeared (at ${await screen()})`);
 }
 
-async function shot(name, expected, width, height) {
+async function shot(name, expected, width, height, scrollTo = null) {
   await waitScreen(expected);
+  if (scrollTo) {
+    // bring the block into view first — a queue shot must show the queue,
+    // not the top of the page
+    await fev(`d=>{d.querySelector(${JSON.stringify(scrollTo)})?.scrollIntoView({block:"start"});return true}`);
+    await sleep(200);
+  }
   // set the width FIRST, then measure the content bottom at that width —
   // measuring before the resize sizes the shot for the old layout and
   // leaves an empty band
@@ -62,6 +68,13 @@ async function runRecording(name, shots) {
   for (const [n, w, h] of shots.running ?? []) { await sleep(200); await shot(n, "screen-run", w, h).catch(() => {}); }
   await waitScreen("screen-result", 120);
   await sleep(1000); // let the gauge sweep settle
+  // the queue as it lands: grouped, explained, suggested — pre-confirmation
+  for (const [n, w, h] of shots.resolve ?? []) await shot(n, "screen-result", w, h, "#review-block");
+  // apply the suggested decisions so the receipt shot shows the unlocked export
+  if (shots.resolve?.length) {
+    await fev('d=>{d.getElementById("btn-review-apply").click();return true}');
+    await sleep(600);
+  }
   for (const [n, w, h] of shots.result) await shot(n, "screen-result", w, h);
   const kv = (await post("/__dump")).kv;
   const last = kv["readings/last"];
@@ -84,12 +97,15 @@ try {
     // window width, not website width — the Anna window is 520×560
     before: [["home-520.png", 520, 560], ["home-390.png", 390, 700]],
     running: [["run-520.png", 520, 560]],
+    // the resolve step: grouped, explained, suggested — the money shot
+    resolve: [["resolve-520.png", 520, 620], ["resolve-390.png", 390, 700]],
     result: [["result-messy-520.png", 520, 620], ["result-messy-390.png", 390, 700]],
   });
   console.log("messy:", messy ? `narrated=${messy.narrated}` : "NOT SAVED");
 
   const stale = await runRecording("stale-handover-roast", {
-    result: [["result-stale-520.png", 520, 620]],
+    resolve: [["result-stale-520.png", 520, 620]],
+    result: [],
   });
   console.log("stale:", stale ? `narrated=${stale.narrated}` : "NOT SAVED");
 } finally {

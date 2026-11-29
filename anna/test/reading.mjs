@@ -287,3 +287,83 @@ test("a redraft that lands narrates on the second call", async () => {
   assert.equal(out.narrated, true);
   assert.equal(anna.calls.llm.length, 2);
 });
+
+// ── the model's calls on the review items: audited against masked facts ──
+
+const reviewItems = {
+  summary: { duplicateGroups: 1, duplicateExtraRows: 1, staleRows: 1, groupsShown: 1, groupsHeldBack: 0 },
+  groups: [{
+    id: "group-1",
+    keyColumn: "email",
+    differingColumns: ["joined_at", "notes"],
+    sameOnOtherColumns: 2,
+    rows: [
+      { label: "A", daysOld: 120, dateColumn: "joined_at", emptyCells: 1, hasValueIn: ["joined_at"], missingValueIn: ["notes"] },
+      { label: "B", daysOld: 9, dateColumn: "joined_at", emptyCells: 0, hasValueIn: ["joined_at", "notes"], missingValueIn: [] },
+    ],
+  }],
+  stale: [{ id: "stale-1", daysOld: 400, dateColumn: "joined_at", rule: `newest date in this row, in "joined_at", is older than 365 days` }],
+  staleHeldBack: 0,
+};
+const withReview = { ...payload, reviewItems };
+
+test("the prompt asks for decisions only when the report has review items", () => {
+  const p = buildReadingPrompt(withReview, "straight", "invite");
+  assert.ok(p.includes('"decisions"'));
+  assert.ok(/MASKED placeholder/.test(p));
+  assert.ok(p.includes('"reviewItems"'));
+  assert.ok(p.includes('"duplicateGroups"'));
+  const bare = buildReadingPrompt(payload, "straight", "invite");
+  assert.ok(!bare.includes('"decisions"'));
+});
+
+test("parseReading accepts decisions, rejects malformed ones", () => {
+  const r = parseReading(JSON.stringify({
+    ...cleanReading,
+    decisions: [{ item: "group-1", choice: "B", why: 'Fresher by 111 days in "joined_at".' }],
+  }));
+  assert.equal(r.decisions.length, 1);
+  assert.equal(r.decisions[0].choice, "B");
+  assert.throws(() => parseReading(JSON.stringify({ ...cleanReading, decisions: [{ item: "group-1" }] })), /decision/);
+  assert.throws(() => parseReading(JSON.stringify({ ...cleanReading, decisions: [] })), /decisions/);
+  assert.equal(parseReading(JSON.stringify(cleanReading)).decisions, null);
+});
+
+test("audit keeps a grounded decision and drops the unauditable ones", () => {
+  const r = parseReading(JSON.stringify({
+    ...cleanReading,
+    decisions: [
+      { item: "group-1", choice: "B", why: 'Row B is fresher — 9 days in "joined_at" — and it carries the "notes" the other copy dropped.' },
+      { item: "stale-1", choice: "drop", why: 'Expired at 400 days in "joined_at" — dead weight for this send.' },
+      { item: "group-99", choice: "A", why: "Not a real item." },
+      { item: "stale-1", choice: "explode", why: "Not a real choice." },
+      { item: "group-1", choice: "A", why: "Wins because it is 9999% better." },
+    ],
+  }));
+  const out = auditReading(r, withReview);
+  assert.equal(out.reading.decisions.length, 2);
+  assert.deepEqual(out.reading.decisions.map((d) => d.item), ["group-1", "stale-1"]);
+  assert.equal(out.dropped.filter((d) => d.field === "decisions").length, 3);
+});
+
+test("decisions without review items in the payload are dropped", () => {
+  const r = parseReading(JSON.stringify({
+    ...cleanReading,
+    decisions: [{ item: "group-1", choice: "B", why: "Fresher." }],
+  }));
+  const out = auditReading(r, payload);
+  assert.equal(out.reading.decisions, null);
+  assert.ok(out.dropped.some((d) => d.field === "decisions"));
+});
+
+test("decisions ride the pipeline end to end when the model returns them", async () => {
+  const reading = {
+    ...cleanReading,
+    decisions: [{ item: "group-1", choice: "B", why: 'Row B is fresher — 9 days in "joined_at".' }],
+  };
+  const anna = fakeAnna({ llm: () => ({ content: { type: "text", text: JSON.stringify(reading) }, stopReason: "endTurn" }) });
+  const out = await readReport(anna, withReview, "straight", "invite");
+  assert.equal(out.narrated, true);
+  assert.equal(out.reading.decisions.length, 1);
+  assert.equal(out.reading.decisions[0].choice, "B");
+});
