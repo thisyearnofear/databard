@@ -53,6 +53,26 @@ const SAMPLE_INDEX = { messy: 0, healthy: 1, stale: 2 };
 async function runRecording(name, shots) {
   const rec = JSON.parse(await readFile(join(here, "recordings", `${name}.json`), "utf8"));
   await post("/__reset");
+  // seed earlier checks so the home shots show the history: two prior
+  // readings of this sheet, dated against the recording's pinned clock
+  if (shots.seedHistory) {
+    const base = Date.parse(rec.recordedAt);
+    const seedPayload = (score, verdict) => ({
+      payload: {
+        score, label: score >= 80 ? "healthy" : score >= 50 ? "at-risk" : "critical",
+        rowCount: 10, columnCount: 6, verdict,
+        checks: [], columns: [], findings: [], actions: [],
+      },
+      reading: null, narrated: false, tone: rec.tone, purpose: rec.purpose,
+      at: 0,
+    });
+    for (const [i, days] of [12, 5].entries()) {
+      const r = seedPayload(i === 0 ? 61 : 71, i === 0 ? "Held together by hope" : "Alive, but leaking");
+      r.at = base - days * 86_400_000;
+      await post("/__kv", { op: "set", key: `readings/${r.at}`, value: r });
+    }
+    await post("/__kv", { op: "set", key: "readings/last", value: { key: `readings/${base - 5 * 86_400_000}` } });
+  }
   const replies = rec.replies.map((r) => ({ text: r.content.text, stopReason: r.stopReason ?? "endTurn" }));
   if ((shots.running ?? []).length && replies.length) replies[0].delayMs = 1200;
   await post("/__script", { responses: replies });
@@ -75,6 +95,16 @@ async function runRecording(name, shots) {
     await fev('d=>{d.getElementById("btn-review-apply").click();return true}');
     await sleep(600);
   }
+  // publish the public card so the receipt shot shows the share link too
+  if (shots.share) {
+    await fev('d=>{d.getElementById("btn-share").click();return true}');
+    for (let i = 0; i < 40; i += 1) {
+      const s = await fev('d=>d.getElementById("share-status").textContent');
+      if (/Public link|failed/i.test(s)) break;
+      await sleep(250);
+    }
+    await sleep(300);
+  }
   for (const [n, w, h] of shots.result) await shot(n, "screen-result", w, h);
   const kv = (await post("/__dump")).kv;
   const last = kv["readings/last"];
@@ -95,10 +125,13 @@ try {
 
   const messy = await runRecording("messy-sponsor-straight", {
     // window width, not website width — the Anna window is 520×560
+    seedHistory: true,
     before: [["home-520.png", 520, 560], ["home-390.png", 390, 700]],
     running: [["run-520.png", 520, 560]],
     // the resolve step: grouped, explained, suggested — the money shot
     resolve: [["resolve-520.png", 520, 620], ["resolve-390.png", 390, 700]],
+    // the receipt: decisions applied, export unlocked, public link published
+    share: true,
     result: [["result-messy-520.png", 520, 620], ["result-messy-390.png", 390, 700]],
   });
   console.log("messy:", messy ? `narrated=${messy.narrated}` : "NOT SAVED");

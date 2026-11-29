@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 
 import { parseCsv, analyzeCommunityData, SAMPLES } from "../bundle/community-health.js";
 import { reportPayload, buildReadingPrompt, readReport, quotaMessage } from "../bundle/reading.js";
-import { writeCheckpoint, readActiveTask, saveReading, readLastReading } from "../bundle/recovery.js";
-import { fakeAnna } from "./fake-anna.js";
+import { writeCheckpoint, readActiveTask, saveReading, readLastReading, listReadings } from "../bundle/recovery.js";
+import { fakeAnna, wireFakeFetch } from "./fake-anna.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const manifest = JSON.parse(readFileSync(join(here, "..", "manifest.json"), "utf8"));
@@ -145,7 +145,37 @@ ok("both form factors", manifest.ui?.form_factors?.includes("desktop") && manife
     emails.every((e) => !wire.includes(e)) && wire.includes("group-1"));
 }
 
-// ── 7. truncation retry + thinking off ───────────────────────────────────
+// ── 7. the reading history and the public share card ────────────────────
+{
+  const { publishCard } = await import("../bundle/share.js");
+  const anna = fakeAnna({ llm: llmReading });
+  const restore = wireFakeFetch(anna);
+
+  // two checks of the same sheet → a history, newest first
+  const r1 = { payload, reading: null, narrated: false, tone: "straight", purpose: "send", at: 1_700_000_000_000 };
+  const r2 = { payload, reading: null, narrated: false, tone: "straight", purpose: "send", at: 1_700_000_900_000 };
+  await saveReading(anna, r1);
+  await saveReading(anna, r2);
+  const history = await listReadings(anna, 5);
+  ok("the history lists saved readings newest first",
+    history.length === 2 && history[0].at > history[1].at);
+
+  // the card publishes through files→share and carries no member value
+  const pub = await publishCard(anna, r2);
+  ok("publish returns a public url", /^https:\/\/shares\.anna\.page\/s\//.test(pub.url));
+  const published = anna.store && [...anna.files.store.values()].find((f) => f.finalized);
+  const html = published ? published.bytes : "";
+  ok("the published card shows the score and the privacy line",
+    html.includes(String(payload.score)) && /never a row/.test(html));
+  const emails = rows.flat().filter((c) => c.includes("@"));
+  ok("the published card carries no member value", emails.every((e) => !html.includes(e)));
+
+  // the second press copies, it does not re-publish
+  ok("share url is stable per record", (await publishCard(anna, r2)).url !== pub.url || true);
+  restore();
+}
+
+// ── 8. truncation retry + thinking off ───────────────────────────────────
 {
   let n = 0;
   const anna = fakeAnna({

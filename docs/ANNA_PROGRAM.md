@@ -59,11 +59,40 @@ v0.1.3 (built 2026-11-29, NOT yet cut or submitted):
   expired rows with their rule, model decision override + audited
   fallback, 44px review buttons).
 
+### Ecosystem round, same day — store research → share + history + category
+
+Ego-browser pass over the live store (66 apps) and the forum changelogs
+found: the Data category has four apps, none overlapping DataBard; ratings
+are untouched ("★ 0.0, no reviews" on every listing); the platform shipped
+`share.*` (public, account-free share links with an Open-in-Anna growth
+loop) and `conversation.*` on Nov 20/27; quota-hungry review paths get apps
+rejected (Meme Lab). Actions taken in the same v0.1.3 cut:
+
+- **Public share card** (`bundle/card.js` + `bundle/share.js`): "Share
+  report" publishes the reading as one self-contained HTML file through
+  `files.upload_init → PUT → upload_finalize → share.publish`
+  (manifest `ui.host_api.share: true`). The card shows the score, checks,
+  reading, change log and an explicit "never a row of the underlying
+  sheet" line; the record is aggregates-only, so the card cannot leak
+  member data even by accident. Errors map to honest one-liners
+  (20-pub limit, quota, rate).
+- **Earlier-checks history** (`recovery.listReadings` + home screen):
+  the newest is the existing "Last reading" card; earlier checks list
+  below it, newest first, one click reopens any of them. ItinAI parity,
+  and the retention loop the grant tiers pay on.
+- **Listing move**: category `productivity` → **`data`** (four non-
+  overlapping competitors instead of a crowded shelf); screenshots
+  reordered resolve-first; description adds the share and history
+  features.
+- Fake host + fake SDK grew `files.*` (presigned PUT against an in-memory
+  store) and `share.*`, so the whole publish path runs in QA and captures
+  with zero quota.
+
 Remaining before resubmit (P0 order): ~~local suites green~~ → ~~real-model
 prompt check~~ → ~~re-record `messy-sponsor-straight` with decisions~~ →
 ~~`capture-listing.mjs` (resolve shots)~~ → upload the six screenshots →
 `apps push` + `apps cut 0.1.3` → fresh-install Cloud Agent pass incl. the
-confirm→apply flow → `apps submit-review` re-pin → reply to Anna.
+confirm→apply→share flow → `apps submit-review` re-pin → reply to Anna.
 
 ### Verification, 2026-11-29 (local, all green)
 
@@ -84,10 +113,17 @@ confirm→apply flow → `apps submit-review` re-pin → reply to Anna.
   call, no truncation.
 - Recordings re-made (`messy-sponsor-straight` carries a `group-1 → B`
   decision; `stale-handover-roast` keeps both expired rows) and the six
-  listing images re-captured at 520/390px including
-  `resolve-520`/`resolve-390` — the queue is the money shot.
+  listing images re-captured at 520/390px — `resolve-520`/`resolve-390`
+  lead, the receipt shots show the applied decisions and the published
+  `shares.anna.page` link, and the home shots show the seeded history.
 - `npx tsc --noEmit`, `npm run test:unit` (109 checks, incl. the shared
   `community-health` contract), `anna-app validate --strict` — all pass.
+- Ecosystem round verification, later the same day: `anna npm test` —
+  93 unit + smoke 30 (share card self-contained/escaped/no member value,
+  publish flow, reading history); `test:browser` — 32 checks (share
+  publishes a public card with the privacy line and no member value,
+  second press copies instead of republishing, history reopens any
+  reading); captures re-run with the share link and history visible.
 
 ### Historical: v0.1.1 rejection, 2026-11-21
 

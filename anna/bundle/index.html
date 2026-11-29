@@ -37,6 +37,11 @@
           <button id="btn-last-reading" type="button" class="textlink">Reopen it</button>
         </div>
 
+        <section id="history-block" hidden>
+          <span class="kicker">Earlier checks</span>
+          <ul id="history-list" class="history-list"></ul>
+        </section>
+
         <label class="kicker" for="csv-input">Paste CSV or TSV</label>
         <textarea id="csv-input" rows="8" spellcheck="false"
           placeholder="name,email,city&#10;Ada Lovelace,ada@example.org,London"></textarea>
@@ -84,9 +89,11 @@
             <span class="gauge-num"><span id="score-pill" class="score-num"></span></span></span>
             <span id="score-detail" class="kicker gauge-caption"></span></span>
           <span class="spacer"></span>
+          <button id="btn-share" type="button" class="ghost-btn">Share report</button>
           <button id="btn-copy" type="button" class="ghost-btn">Copy as text</button>
           <button id="btn-again" type="button" class="ghost-btn">Another sheet</button>
         </div>
+        <p id="share-status" class="hint share-status" hidden></p>
         <article id="result-doc" class="result-doc"></article>
 
         <section id="review-block" class="review-block" hidden>

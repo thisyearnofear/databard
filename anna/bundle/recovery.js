@@ -1,7 +1,7 @@
 // databard/active-task — the single checkpoint that survives a closed
 // window. Same envelope pattern as doorknock/anna/bundle/recovery.js.
 
-import { storageGet, storageSet } from "./session.js";
+import { storageGet, storageSet, unwrap } from "./session.js";
 
 export const ACTIVE_TASK_KEY = "databard/active-task";
 export const LAST_READING_KEY = "readings/last";
@@ -82,4 +82,39 @@ export async function readLastReading(anna) {
   if (!key) return null;
   const record = await storageGet(anna, key);
   return isObj(record) ? record : null;
+}
+
+/**
+ * The most recent saved readings, newest first — the "your checks" history.
+ * storage.list gives keys only, so each record is fetched after the keys
+ * are sorted (readings/<ts> — the timestamp in the key is the order).
+ * Never returns more than `limit` records; skips unreadable entries.
+ */
+export async function listReadings(anna, limit = 5) {
+  const listed = await unwrapOr(anna.storage.list({ prefix: READING_PREFIX, limit: 100 }), null);
+  const keys = (listed?.items ?? [])
+    .map((i) => i?.key)
+    .filter((k) => typeof k === "string" && k.startsWith(READING_PREFIX))
+    .sort((a, b) => {
+      const ta = Number(a.slice(READING_PREFIX.length)) || 0;
+      const tb = Number(b.slice(READING_PREFIX.length)) || 0;
+      return tb - ta;
+    })
+    .slice(0, limit);
+  const out = [];
+  for (const key of keys) {
+    const record = await storageGet(anna, key).catch(() => null);
+    if (isObj(record) && record?.payload?.score != null) out.push(record);
+  }
+  return out;
+}
+
+/** unwrap that swallows failures — a broken history never breaks the app. */
+async function unwrapOr(call, fallback) {
+  try {
+    const res = await call;
+    return unwrap(res);
+  } catch {
+    return fallback;
+  }
 }

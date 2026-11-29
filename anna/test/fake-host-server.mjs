@@ -12,10 +12,14 @@ const bundleDir = join(here, "..", "bundle");
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 4622);
 
+const HOSTPORT = () => `http://127.0.0.1:${PORT}`;
 const kv = new Map();
 const llmCalls = [];
 const kvFaults = { get: {}, set: {}, list: {} };
 const kvDelays = {};
+const fileStore = new Map(); // token → { path, mime, bytes, finalized }
+const shareCalls = [];
+const pubs = [];
 let entryPayload = null;
 let startup = { fail: false, delayMs: 0, hang: false };
 let script = [];
@@ -61,6 +65,63 @@ const server = createServer(async (req, res) => {
     if (next.error) return json({ ok: false, error: next.error });
     return json({ ok: true, result: { role: "assistant", content: { type: "text", text: next.text }, model: "fake-model", stopReason: next.stopReason ?? "endTurn" } });
   }
+  if (url.pathname === "/__files") {
+    const args = await body();
+    if (args.op === "init") {
+      const token = `put-${fileStore.size}`;
+      fileStore.set(token, { path: args.path, mime: args.content_type, bytes: "", finalized: false });
+      return json({ upload_url: `http://${HOST}:${PORT}/__upload/${token}`, etag: "fake-etag" });
+    }
+    if (args.op === "finalize") {
+      const entry = [...fileStore.values()].find((f) => f.path === args.path);
+      if (!entry) return json({ ok: false, error: { code: "no_such_upload", message: args.path } });
+      entry.finalized = true;
+      return json({ ok: true });
+    }
+    return json({ ok: false, error: { code: "bad_op", message: args.op } });
+  }
+  if (url.pathname.startsWith("/__upload/") && req.method === "PUT") {
+    const token = url.pathname.slice("/__upload/".length);
+    const entry = fileStore.get(token);
+    if (!entry) { res.writeHead(404); return res.end(); }
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    entry.bytes = Buffer.concat(chunks).toString("utf8");
+    res.writeHead(200, { etag: "fake-etag" });
+    return res.end();
+  }
+  if (url.pathname === "/__share") {
+    const args = await body();
+    shareCalls.push(args);
+    if (args.op === "publish") {
+      const entryPath = args.paths?.[0];
+      const file = [...fileStore.values()].find((f) => f.path === entryPath && f.finalized);
+      if (!file) return json({ ok: false, error: { code: "publish_before_finalize", message: entryPath } });
+      const pub = {
+        pub_id: `pub-${pubs.length + 1}`,
+        url: `https://shares.anna.page/s/fake-${pubs.length + 1}/`,
+        version: 1,
+        entry: entryPath,
+        title: args.title,
+        status: "active",
+        html: file.bytes,
+        bytes: file.bytes.length,
+      };
+      pubs.push(pub);
+      const { html, bytes, ...info } = pub;
+      return json(info);
+    }
+    if (args.op === "list") {
+      return json({ items: pubs.map((p) => ({ pub_id: p.pub_id, url: p.url, status: p.status })) });
+    }
+    return json({ ok: false, error: { code: "bad_op", message: args.op } });
+  }
+  if (url.pathname === "/__share-html") {
+    const last = pubs.at(-1);
+    if (!last) { res.writeHead(404); return res.end("no publication"); }
+    res.writeHead(200, { "content-type": "text/html" });
+    return res.end(last.html);
+  }
   if (url.pathname === "/__script") { script = (await body()).responses || []; return json({ ok: true }); }
   if (url.pathname === "/__fault") {
     const b = await body();
@@ -79,9 +140,9 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === "/__entry" && req.method === "POST") { entryPayload = (await body()).payload ?? null; return json({ ok: true }); }
   if (url.pathname === "/__entry") return json({ payload: entryPayload });
-  if (url.pathname === "/__dump") return json({ kv: Object.fromEntries(kv), llmCalls });
+  if (url.pathname === "/__dump") return json({ kv: Object.fromEntries(kv), llmCalls, shareCalls, publications: pubs.map(p => ({ pub_id: p.pub_id, url: p.url, html: p.html })) });
   if (url.pathname === "/__reset") {
-    kv.clear(); llmCalls.length = 0; script = [];
+    kv.clear(); llmCalls.length = 0; script = []; fileStore.clear(); shareCalls.length = 0; pubs.length = 0;
     kvFaults.get = {}; kvFaults.set = {}; kvFaults.list = {};
     for (const k of Object.keys(kvDelays)) delete kvDelays[k];
     startup = { fail: false, delayMs: 0, hang: false }; entryPayload = null;

@@ -12,6 +12,7 @@ import {
 import { reportPayload, readReport, TONES, PURPOSES, PURPOSE_LABELS, quotaMessage } from "./reading.js";
 import { planRepair, toCsv } from "./repair.js";
 import { planReview, maskedReviewPayload, suggest, applyDecisions } from "./groups.js";
+import { publishCard, shareErrorMessage } from "./share.js";
 import { snapshotOf, diffSnapshots } from "./compare.js";
 import {
   readActiveTask,
@@ -19,6 +20,7 @@ import {
   clearCheckpoint,
   saveReading,
   readLastReading,
+  listReadings,
 } from "./recovery.js";
 import { withTimeout } from "./session.js";
 import { drawGauge, drawMeter, icon, scoreDitherColor, clamp01 } from "./dither.js";
@@ -63,6 +65,10 @@ const els = {
   doc: $("result-doc"),
   btnCopy: $("btn-copy"),
   btnAgain: $("btn-again"),
+  btnShare: $("btn-share"),
+  shareStatus: $("share-status"),
+  historyBlock: $("history-block"),
+  historyList: $("history-list"),
   reviewBlock: $("review-block"),
   reviewSummary: $("review-summary"),
   reviewQueue: $("review-queue"),
@@ -97,6 +103,7 @@ let cleanCsv = null; // cleaned copy of the sheet in this session only
 let cleanKey = null; // record.at the cleaned copy belongs to
 let lastRecord = null;
 let pendingRecord = null;
+let shareUrl = null; // the published card URL for the current result, if any
 // The review queue lives in this session only — the rows it indexes never
 // reach Anna storage, so a closed window loses the queue (the applied change
 // log is already saved in the record) and nothing else.
@@ -212,6 +219,7 @@ async function boot() {
 
   showScreen("input");
   refreshLast();
+  refreshHistory();
 }
 
 function wireEntryPayload() {
@@ -307,6 +315,7 @@ function wire() {
   els.btnRepairDownload.onclick = downloadCleanCsv;
   els.btnReviewAcceptAll.onclick = onAcceptAllSuggestions;
   els.btnReviewApply.onclick = () => onApplyDecisions();
+  els.btnShare.onclick = onShare;
   els.btnCopy.onclick = () => {
     if (!currentResult) return;
     navigator.clipboard?.writeText(resultAsText(currentResult)).then(
@@ -461,6 +470,7 @@ async function runReading(payload, runTone, runPurpose, repair = null, rev = nul
     currentResult = record;
     renderResult(record);
     refreshLast();
+    refreshHistory();
   } catch (e) {
     if (activeRunId !== runId) return;
     const quota = quotaMessage(e);
@@ -500,6 +510,12 @@ function el(tag, cls, text) {
 
 function renderResult(record, live = true) {
   const { payload, reading, narrated } = record;
+  // each result starts with a clean share state — a reopened record shares
+  // its own card, not the previous one's link
+  shareUrl = null;
+  els.btnShare.textContent = "Share report";
+  els.shareStatus.hidden = true;
+  els.btnShare.hidden = !payload;
   els.btnReadingRetry.hidden = !record.quotaNote;
   els.scorePill.textContent = `${payload.score}`;
   els.scorePill.className = `score-num ${scoreToneClass(payload.score)}`;
@@ -924,6 +940,64 @@ async function refreshLast() {
     }
   } catch { /* none */ }
   els.lastCard.hidden = true;
+}
+
+/** The earlier-checks history — newest first, the latest one is already the
+ *  "Last reading" card above it, so this renders the tail. A broken or
+ *  missing history never blocks the app. */
+async function refreshHistory() {
+  try {
+    const records = await listReadings(anna, 6);
+    const tail = records.slice(1); // the newest is the Last-reading card
+    els.historyBlock.hidden = tail.length === 0;
+    if (!tail.length) return;
+    els.historyList.replaceChildren();
+    for (const record of tail) {
+      const days = Math.max(0, Math.round((Date.now() - (record.at ?? 0)) / 86_400_000));
+      const li = el("button", "history-row");
+      li.type = "button";
+      li.append(
+        el("span", `history-score ${scoreToneClass(record.payload.score)}`, String(record.payload.score)),
+        el("span", "history-verdict", record.reading?.verdict ?? record.payload.verdict ?? ""),
+        el("span", "history-when", days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`),
+      );
+      li.onclick = () => renderResult(record, false);
+      els.historyList.append(li);
+    }
+  } catch {
+    els.historyBlock.hidden = true;
+  }
+}
+
+// ── share — publish the reading as a public, account-free card ───────────
+
+async function onShare() {
+  if (!currentResult) return;
+  if (shareUrl) {
+    // second press copies the published link
+    try {
+      await navigator.clipboard?.writeText(shareUrl);
+      els.shareStatus.textContent = `Link copied: ${shareUrl}`;
+    } catch {
+      els.shareStatus.textContent = `Copy is blocked here — the link: ${shareUrl}`;
+    }
+    return;
+  }
+  els.shareStatus.hidden = false;
+  els.shareStatus.textContent = "Publishing the card — the score, the checks and the change log, never a row…";
+  els.btnShare.disabled = true;
+  try {
+    const pub = await publishCard(anna, currentResult);
+    shareUrl = pub.url;
+    els.btnShare.textContent = "Copy link";
+    els.shareStatus.textContent =
+      `Public link — anyone can open it, no account needed: ${pub.url} · the card carries no member data.`;
+  } catch (e) {
+    const msg = shareErrorMessage(e) ?? `Sharing failed — ${e?.message ?? "something went wrong"}.`;
+    els.shareStatus.textContent = msg;
+  } finally {
+    els.btnShare.disabled = false;
+  }
 }
 
 boot();

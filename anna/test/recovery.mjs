@@ -11,6 +11,7 @@ import {
   clearCheckpoint,
   saveReading,
   readLastReading,
+  listReadings,
 } from "../bundle/recovery.js";
 import { reportPayload } from "../bundle/reading.js";
 import { parseCsv, analyzeCommunityData, SAMPLES } from "../bundle/community-health.js";
@@ -71,4 +72,29 @@ test("saveReading writes readings/<ts> and readings/last", async () => {
   assert.equal(back.reading.headline, "h");
   await clearCheckpoint(anna);
   assert.equal((await readActiveTask(anna)).status, "none");
+});
+
+test("listReadings returns saved readings newest-first, capped", async () => {
+  const anna = fakeAnna();
+  for (let i = 0; i < 7; i += 1) {
+    await saveReading(anna, {
+      payload: { ...payload, score: 40 + i },
+      reading: null, narrated: false, tone: "straight", purpose: "cleanup",
+      at: 1_700_000_000_000 + i * 1000,
+    });
+  }
+  const readings = await listReadings(anna, 5);
+  assert.equal(readings.length, 5); // capped
+  const scores = readings.map((r) => r.payload.score);
+  assert.deepEqual(scores, [46, 45, 44, 43, 42]); // newest first
+});
+
+test("listReadings skips unreadable entries and never throws on junk", async () => {
+  const anna = fakeAnna();
+  await saveReading(anna, { payload, reading: null, narrated: false, tone: "straight", purpose: "cleanup", at: 1700000000000 });
+  anna.store.set("readings/not-a-number", { junk: true });
+  anna.store.set("readings/1700000099999", "corrupt-entry");
+  const readings = await listReadings(anna, 5);
+  assert.equal(readings.length, 1); // the junk keys resolve to unusable records and are skipped
+  assert.equal(readings[0].payload.score, payload.score);
 });

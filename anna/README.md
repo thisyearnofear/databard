@@ -8,12 +8,13 @@ judge → you confirm, the cleaned copy unlocks. Rows never leave the window.
 
 **Status, 29 Nov 2026:** v0.1.2 (`version_id=2903`, app id 939) is under
 review. The reviewer's round-3 reply (Nov 29) moved from "find issues" to
-"resolve them": group same-email records that disagree, explain the flag,
-suggest which to keep, name the date field and rule behind an expired row,
-and gate the export on confirmation. v0.1.3 implements exactly that flow —
-`groups.js` (deterministic queue), masked review facts on the model wire, an
-audited per-item `decisions` contract, confirm→apply→change-log provenance —
-and is NOT yet submitted: cut, fresh-install Cloud Agent pass and
+"resolve them": v0.1.3 implements the full resolve queue (masked review
+facts on the model wire, audited per-item decisions, confirm-gated export
+with per-decision provenance) plus the two ecosystem moves from the store
+research: the public share card (first-mover on the platform's `share.*`
+growth loop) and the earlier-checks history — and the listing moves to the
+nearly-empty **Data** category with the resolve queue as the lead
+screenshot. NOT yet submitted: cut, fresh-install Cloud Agent pass and
 `submit-review` re-pin happen after local suites are green. Diagnosis,
 evidence and the tracked plan: `../docs/ANNA_PROGRAM.md`.
 
@@ -30,18 +31,21 @@ bundle/
   repair.js             in-window auto-fixes: trim, empty rows, email normalisation, exact dupe merge
   groups.js             the resolve queue: duplicate groups + expired rows, masked facts,
                         deterministic suggestions, confirmed apply with provenance
+  card.js               the public share card — one self-contained HTML file per reading
+  share.js              files.upload_init → PUT → upload_finalize → share.publish
   compare.js            since-last-check snapshot + deterministic diff (aggregates only)
-  recovery.js           databard/active-task checkpoint + readings/<ts>, readings/last
+  recovery.js           databard/active-task checkpoint + readings/<ts>, readings/last, listReadings
   session.js            unwrap/storage helpers, withTimeout
 test/
   scorer.mjs            drift check (re-transpile and compare) + SAMPLES sanity
   reading.mjs           payload hygiene, parser, audit cases, redraft paths, decisions contract
   repair.mjs            auto-fix cases, exact-vs-differing dedupe split, no-rows guarantee
   groups.mjs            queue: grouping, masking (no value on the wire), suggestions, apply
+  card.mjs              the share card: self-contained, escaped, no member value; publish flow
   compare.mjs           snapshot hygiene + diff cases (same/different sheet, directions)
-  recovery.mjs          checkpoint validate/corrupt/resume, no-rows guarantee
-  fake-anna.js          in-memory fake host
-  smoke.mjs             happy path + unnarrated path + review decisions + no-member-data-on-wire
+  recovery.mjs          checkpoint validate/corrupt/resume, no-rows guarantee, reading history
+  fake-anna.js          in-memory fake host (storage, llm, files, share)
+  smoke.mjs             happy path + unnarrated path + review decisions + share + history
 ```
 
 ## Flow
@@ -78,7 +82,12 @@ test/
    item, choice or reason is not grounded. Unnarrated results save
    `narrated:false` and the UI shows the deterministic report with the
    honest line.
-8. **Saved** — `readings/<ts>` + `readings/last`; Home shows "Last reading".
+8. **Saved + shared** — `readings/<ts>` + `readings/last`; Home shows
+   "Last reading" plus the earlier-checks history (newest first, one click
+   reopens any of them). "Share report" publishes the reading as a
+   self-contained public card (`card.js` → `files.*` → `share.publish`):
+   a long-lived link anyone can open, no account needed, carrying the
+   score, the checks and the change log — never a row.
 
 ## Tests
 

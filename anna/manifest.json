@@ -18,6 +18,9 @@
       "entry": "index.html",
       "external_origins": []
     },
+    "host_api": {
+      "share": true
+    },
     "views": [
       {
         "name": "main",

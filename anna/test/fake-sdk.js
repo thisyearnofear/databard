@@ -32,6 +32,14 @@ export const AnnaAppRuntime = {
         set: (args) => rpc("/__kv", { op: "set", ...args }),
         list: async (args) => ({ ok: true, result: await rpc("/__kv", { op: "list", ...args }) }),
       },
+      files: {
+        upload_init: async (args) => ({ ok: true, result: await rpc("/__files", { op: "init", ...args }) }),
+        upload_finalize: async (args) => ({ ok: true, result: await rpc("/__files", { op: "finalize", ...args }) }),
+      },
+      share: {
+        publish: async (args) => ({ ok: true, result: await rpc("/__share", { op: "publish", ...args }) }),
+        list: async () => ({ ok: true, result: await rpc("/__share", { op: "list" }) }),
+      },
       llm: {
         complete: (req) => rpc("/__llm", req),
       },
