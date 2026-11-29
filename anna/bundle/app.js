@@ -12,7 +12,6 @@ import {
 import { reportPayload, readReport, TONES, PURPOSES, PURPOSE_LABELS, quotaMessage } from "./reading.js";
 import { planRepair, toCsv } from "./repair.js";
 import { planReview, maskedReviewPayload, suggest, applyDecisions } from "./groups.js";
-import { publishCard, shareErrorMessage } from "./share.js";
 import { snapshotOf, diffSnapshots } from "./compare.js";
 import {
   readActiveTask,
@@ -65,8 +64,6 @@ const els = {
   doc: $("result-doc"),
   btnCopy: $("btn-copy"),
   btnAgain: $("btn-again"),
-  btnShare: $("btn-share"),
-  shareStatus: $("share-status"),
   historyBlock: $("history-block"),
   historyList: $("history-list"),
   reviewBlock: $("review-block"),
@@ -103,7 +100,6 @@ let cleanCsv = null; // cleaned copy of the sheet in this session only
 let cleanKey = null; // record.at the cleaned copy belongs to
 let lastRecord = null;
 let pendingRecord = null;
-let shareUrl = null; // the published card URL for the current result, if any
 // The review queue lives in this session only — the rows it indexes never
 // reach Anna storage, so a closed window loses the queue (the applied change
 // log is already saved in the record) and nothing else.
@@ -315,7 +311,6 @@ function wire() {
   els.btnRepairDownload.onclick = downloadCleanCsv;
   els.btnReviewAcceptAll.onclick = onAcceptAllSuggestions;
   els.btnReviewApply.onclick = () => onApplyDecisions();
-  els.btnShare.onclick = onShare;
   els.btnCopy.onclick = () => {
     if (!currentResult) return;
     navigator.clipboard?.writeText(resultAsText(currentResult)).then(
@@ -510,12 +505,6 @@ function el(tag, cls, text) {
 
 function renderResult(record, live = true) {
   const { payload, reading, narrated } = record;
-  // each result starts with a clean share state — a reopened record shares
-  // its own card, not the previous one's link
-  shareUrl = null;
-  els.btnShare.textContent = "Share report";
-  els.shareStatus.hidden = true;
-  els.btnShare.hidden = !payload;
   els.btnReadingRetry.hidden = !record.quotaNote;
   els.scorePill.textContent = `${payload.score}`;
   els.scorePill.className = `score-num ${scoreToneClass(payload.score)}`;
@@ -966,37 +955,6 @@ async function refreshHistory() {
     }
   } catch {
     els.historyBlock.hidden = true;
-  }
-}
-
-// ── share — publish the reading as a public, account-free card ───────────
-
-async function onShare() {
-  if (!currentResult) return;
-  if (shareUrl) {
-    // second press copies the published link
-    try {
-      await navigator.clipboard?.writeText(shareUrl);
-      els.shareStatus.textContent = `Link copied: ${shareUrl}`;
-    } catch {
-      els.shareStatus.textContent = `Copy is blocked here — the link: ${shareUrl}`;
-    }
-    return;
-  }
-  els.shareStatus.hidden = false;
-  els.shareStatus.textContent = "Publishing the card — the score, the checks and the change log, never a row…";
-  els.btnShare.disabled = true;
-  try {
-    const pub = await publishCard(anna, currentResult);
-    shareUrl = pub.url;
-    els.btnShare.textContent = "Copy link";
-    els.shareStatus.textContent =
-      `Public link — anyone can open it, no account needed: ${pub.url} · the card carries no member data.`;
-  } catch (e) {
-    const msg = shareErrorMessage(e) ?? `Sharing failed — ${e?.message ?? "something went wrong"}.`;
-    els.shareStatus.textContent = msg;
-  } finally {
-    els.btnShare.disabled = false;
   }
 }
 

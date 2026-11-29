@@ -132,15 +132,62 @@ confirm→apply→share flow → `apps submit-review` re-pin → reply to Anna.
   `{upload_id, put_url, headers:{Content-Type}, expires_at, r2_key}` —
   `share.js` was corrected to `put_url` + host headers (the defensive
   fallback correctly reported the mismatch before the fix). The
-  browser→R2 PUT is **CORS-gated to `https://anna.partners`** (the
-  production dashboard origin; OPTIONS preflight returns 204 for it, 403
-  for localhost/null) — so the PUT cannot be exercised from the local
-  harness and must be confirmed in the Cloud Agent pass. The harness LLM
+  browser→R2 PUT is **CORS-blocked from every browser origin, including
+  `https://anna.partners`** — the earlier "preflight 204" note was wrong
+  (re-checked live from the production dashboard on Nov 29: plain GET and
+  OPTIONS to `r2.cloudflarestorage.com` both throw `TypeError: Failed to
+  fetch`; the bucket carries no CORS rules for the web origin). See the
+  Cloud Agent pass below — the share card was removed for v0.1.4. The harness LLM
   bridge failed with upstream **402** (account model quota spent —
   known since Nov 24): the app degraded to the honest unnarrated report
   with the queue, apply and diff all fully functional on zero quota —
   the robustness claim proven live. The fresh-install Cloud Agent pass
   will need LLM quota (BYOK or top-up) for a narrated run.
+
+### Cloud Agent pass, 2026-11-29/30 — share card removed, v0.1.4
+
+Fresh-install pass on the production Cloud Agent (dashboard → installed draft
+r4 = 0.1.3, BYOK model `byok:nebius/zai-org/GLM-5.3-Flash` after the account's
+SandBase quota hit 0 and the Venice key turned out inactive):
+
+- **The core flow works live**: messy sample → sponsor purpose → Run →
+  score 86/100, findings, freshness check names its date column and rule
+  ("joined_at 58 days — newer than 90 passes, older than 180 fails");
+  narration passed the reading contract; the reading saved and appears in
+  history (`databard/readings` in the storage UI). One transient
+  `storage.set` flake surfaced the retry-save path, which recovered.
+- **The resolve queue — the reviewer's own example — works**: the duplicate
+  group shows masked facts, why it is flagged ("2 rows share an email but
+  disagree in 2 columns"), the audited suggestion ("keep B — newest
+  joined_at wins"), Keep A/B/both, nothing merges before confirm, and
+  Apply → "1 decision confirmed, 1 row removed", cleaned copy 10→9 rows,
+  per-decision change log.
+- **The share card cannot work in any browser window — platform gap.**
+  `files.upload_init` returns a presigned `put_url` on
+  `r2.cloudflarestorage.com`, but the browser→R2 PUT is CORS-blocked from
+  the web dashboard origin (verified live; R2 carries no CORS for it).
+  Alternatives probed via the dev harness (`/api/session/call` against real
+  APS): `upload.inline` (only with an **empty** `purpose` — the whitelist
+  rejects everything else) lands in `exec-uploads/…/user_artifact` with
+  content-disposition attachment, invisible to `files.list`; and
+  `share.publish` accepts only finalized app-file paths, no inline
+  content. So no host-side write path into the shareable namespace exists
+  for browser windows today.
+- **Decision (user-approved)**: v0.1.4 ships **without** the share button
+  — removed from the bundle (`share.js`, `card.js`, `btn-share`, the
+  `ui.host_api.share` manifest flag, the share QA checks and the share
+  capture step; code stays recoverable in git at `22ecaba`). The reply to
+  Anna states this openly and asks for the intended browser upload path.
+- **Chat agent note**: with GLM 5.3 Flash the chat explored instead of
+  opening the app, and reported the open tool answering "not installed"
+  for the draft install (the app *is* on `/apps/installed` and opens from
+  the desktop). On Nov 24, with listed v0.1.2 installed, the fixed reply +
+  open path worked — so this is expected to resolve once v0.1.4 is listed.
+  Re-verify after listing.
+- Suites after the removal: 84 unit + 26 smoke + 31 browser QA,
+  `anna-app validate --strict` pass; listing shots re-captured without the
+  share link; `app.json` → 0.1.4 with the share paragraph dropped from the
+  description.
 
 ### Historical: v0.1.1 rejection, 2026-11-21
 

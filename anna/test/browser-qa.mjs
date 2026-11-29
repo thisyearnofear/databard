@@ -565,37 +565,6 @@ try {
     assert.ok(/Suggested: keep B/.test(card), "the audited-out decision did not fall back to the rule");
   });
 
-  await ok("share publishes a public card — score visible, no member value on it", async () => {
-    await fresh();
-    await post("/__script", { responses: [{ text: GOOD }] });
-    await waitScreen("screen-input");
-    await pickSample(0);
-    await pickPurpose();
-    await clickRun();
-    await waitScreen("screen-result", 80);
-    await ev('document.getElementById("btn-share").click()');
-    for (let i = 0; i < 40; i += 1) {
-      const s = await ev('document.getElementById("share-status").textContent');
-      if (/Public link/.test(s)) break;
-      await sleep(250);
-    }
-    const status = await ev('document.getElementById("share-status").textContent');
-    assert.ok(/Public link/.test(status), `share status never confirmed: ${status}`);
-    assert.ok(/no member data/.test(status), "privacy note missing");
-    const pubs = (await post("/__dump")).publications ?? [];
-    assert.equal(pubs.length, 1, "one publication expected");
-    const card = pubs[0].html ?? "";
-    assert.ok(card.includes("data health"), "the card header is missing");
-    assert.ok(/\d+/.test(card), "the card shows a score");
-    assert.ok(!card.includes("amara.osei"), "a member email reached the public card");
-    assert.ok(/never a row of the underlying sheet/.test(card), "card privacy line missing");
-    // the second press copies (or says honestly that copy is blocked), it does not publish again
-    await ev('document.getElementById("btn-share").click()');
-    await sleep(300);
-    assert.ok(/Link copied|Copy is blocked/.test(await ev('document.getElementById("share-status").textContent')), "second press copies");
-    assert.equal((await post("/__dump")).publications.length, 1, "second press must not publish");
-  });
-
   await ok("earlier checks form a history that reopens any reading", async () => {
     await fresh();
     await post("/__script", { responses: [{ text: GOOD }, { text: GOOD }] });

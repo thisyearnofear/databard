@@ -95,16 +95,6 @@ async function runRecording(name, shots) {
     await fev('d=>{d.getElementById("btn-review-apply").click();return true}');
     await sleep(600);
   }
-  // publish the public card so the receipt shot shows the share link too
-  if (shots.share) {
-    await fev('d=>{d.getElementById("btn-share").click();return true}');
-    for (let i = 0; i < 40; i += 1) {
-      const s = await fev('d=>d.getElementById("share-status").textContent');
-      if (/Public link|failed/i.test(s)) break;
-      await sleep(250);
-    }
-    await sleep(300);
-  }
   for (const [n, w, h] of shots.result) await shot(n, "screen-result", w, h);
   const kv = (await post("/__dump")).kv;
   const last = kv["readings/last"];
@@ -130,8 +120,6 @@ try {
     running: [["run-520.png", 520, 560]],
     // the resolve step: grouped, explained, suggested — the money shot
     resolve: [["resolve-520.png", 520, 620], ["resolve-390.png", 390, 700]],
-    // the receipt: decisions applied, export unlocked, public link published
-    share: true,
     result: [["result-messy-520.png", 520, 620], ["result-messy-390.png", 390, 700]],
   });
   console.log("messy:", messy ? `narrated=${messy.narrated}` : "NOT SAVED");
