@@ -1,6 +1,6 @@
 # Hyper Elements Template Challenge — opportunity note
 
-> **Status:** conditional entry approved Nov 29 — weekend filler after the anchoring prerequisite (multi-sample measurement) is done. The note's own gate applies strictly: first render within two hours or stop; Page + Email only; unsubmitted by Sunday night means abandoned. Originally assessed no-go because the deadline collided with sprint-critical outreach; the critique round rescheduled all outreach to Monday, which opened the weekend.
+> **Status:** SUBMITTED Nov 29, 23:42 UTC (17 min before deadline) — [discussion #450](https://github.com/hyper-elements/hyper-elements/discussions/450), repo [thisyearnofear/receipted-benchmark-scorecard](https://github.com/thisyearnofear/receipted-benchmark-scorecard). Page output only (Email dropped for time); validation/refusal states are the centerpiece as specified; fixtures use real multi-sample probe data. Evening sequence: multi-sample measurement deploy verified first, then ~25-minute build sprint after user overrode the abandonment gate at 23:20 UTC.
 > **Deadline:** November 29, 2026, 23:59 UTC.
 > **Official announcement:** <https://github.com/hyper-elements/hyper-elements/discussions/209>
 > **FAQ:** <https://unlayer.notion.site/Hyper-Elements-Template-Challenge-FAQ-4170ceb4c8e180ddb512d69e3792585d>
