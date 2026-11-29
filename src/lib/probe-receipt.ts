@@ -38,6 +38,9 @@ export interface ProbeReceiptEvidence {
     reachable: boolean;
     statusCode: number;
     latencyMs: number;
+    samples?: ReceiptSample[];
+    sampleCount?: number;
+    aggregation?: string;
     error?: string;
     rawSnippet?: string;
     payment?: {
@@ -153,6 +156,13 @@ function utf8Length(value: string): number {
   return Buffer.byteLength(value, "utf8");
 }
 
+export interface ReceiptSample {
+  latencyMs: number;
+  statusCode: number | null;
+  reachable: boolean;
+  error?: string;
+}
+
 export function buildProbeReceiptEvidence(
   result: ProbeResult,
   score: ProbeScore,
@@ -160,6 +170,10 @@ export function buildProbeReceiptEvidence(
     measuredAt?: string;
     paymentsAllowed?: boolean;
     subjectUri?: string;
+    /** Per-sample measurements when the evidence aggregates N probes. The
+        representative result passed as `result` should be the median-latency
+        sample so metrics stay coherent. */
+    samples?: ReceiptSample[];
   } = {},
 ): ProbeReceiptEvidence {
   const protocol = inferProbeProtocol(result);
@@ -188,6 +202,13 @@ export function buildProbeReceiptEvidence(
       reachable: result.metrics.reachable,
       statusCode: result.statusCode,
       latencyMs: result.metrics.latencyMs,
+      ...(opts.samples && opts.samples.length > 1
+        ? {
+            samples: opts.samples,
+            sampleCount: opts.samples.length,
+            aggregation: "median-latency sample representative; latency is the sample median",
+          }
+        : {}),
       ...(result.error ? { error: result.error } : {}),
       ...(result.rawSnippet ? { rawSnippet: result.rawSnippet } : {}),
       ...(result.payment ? { payment: result.payment } : {}),
@@ -197,19 +218,27 @@ export function buildProbeReceiptEvidence(
     assessment: {
       status,
       label: score.label,
-      summary:
-        status === "healthy"
-          ? interfaceListOnly
-            ? "Single-shot MCP tools/list interface-health measurement passed DataBard's healthy receipt threshold."
-            : "Single-shot Probe measurement passed DataBard's healthy receipt threshold."
-          : status === "degraded"
-            ? "Service was reachable, but the single-shot measurement showed degraded quality or errors."
-            : status === "broken"
-              ? "Service response was broken or too weak for payment reliance in this single-shot measurement."
-              : "Service endpoint could not be reached in this single-shot measurement.",
+      summary: (() => {
+        const multi = opts.samples && opts.samples.length > 1;
+        const basis = multi
+          ? `median-of-${opts.samples!.length}-samples measurement`
+          : "single-shot measurement";
+        if (status === "healthy") {
+          return interfaceListOnly
+            ? `MCP tools/list interface-health ${basis} passed DataBard's healthy receipt threshold.`
+            : `Probe ${basis} passed DataBard's healthy receipt threshold.`;
+        }
+        if (status === "degraded") {
+          return `Service was reachable, but the ${basis} showed degraded quality or errors.`;
+        }
+        if (status === "broken") {
+          return `Service response was broken or too weak for payment reliance in this ${basis}.`;
+        }
+        return `Service endpoint could not be reached in this ${basis}.`;
+      })(),
     },
     methodology: {
-      version: PROBE_RECEIPT_METHODOLOGY_VERSION,
+      version: opts.samples && opts.samples.length > 1 ? "2026-11-29.multi-sample.v2" : PROBE_RECEIPT_METHODOLOGY_VERSION,
       runner: "databard-probe-runner",
       scorer: "databard-probe-scorer",
       paymentsAllowed: opts.paymentsAllowed ?? false,
@@ -218,7 +247,9 @@ export function buildProbeReceiptEvidence(
         ...(result.candidate.body ? { body: result.candidate.body } : {}),
       },
       caveats: [
-        "Single-shot measurement, not an uptime guarantee.",
+        opts.samples && opts.samples.length > 1
+          ? `Median of ${opts.samples.length} samples; still a short-window measurement, not an uptime guarantee.`
+          : "Single-shot measurement, not an uptime guarantee.",
         ...(interfaceListOnly
           ? ["MCP evidence is based on the tools/list interface response only; it does not invoke tools or verify tool-output correctness."]
           : []),

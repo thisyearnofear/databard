@@ -1,10 +1,15 @@
 #!/usr/bin/env tsx
 /**
  * Measure the first Probe Receipt candidates and write canonical evidence JSON.
- * No payments are enabled: this is a free, single-shot measurement pass.
+ * No payments are enabled: this is a free measurement pass.
+ *
+ * Multi-sample (default 5 rounds): each candidate is probed once per round,
+ * the median-latency sample becomes the representative result, and the evidence
+ * carries every sample. Scores are therefore median-based rather than
+ * single-shot — the anchoring prerequisite from the Nov 29 critique round.
  *
  * Usage:
- *   tsx scripts/probe-receipt-measure.mts [outDir] [evidenceBaseUrl]
+ *   tsx scripts/probe-receipt-measure.mts [outDir] [evidenceBaseUrl] [samples]
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -60,10 +65,51 @@ const evidenceBaseUrl = (
 fs.mkdirSync(outDir, { recursive: true });
 
 const measuredAt = new Date().toISOString();
-const results = await probeAll(AGENT_ID_RECEIPT_CANDIDATES, {
-  concurrency: 2,
-  allowPayments: false,
-});
+const SAMPLE_ROUNDS = Math.max(1, parseInt(process.argv[4] || "5", 10) || 5);
+
+// Round-robin sampling: one probe per candidate per round, so samples of the
+// same service are spread over minutes rather than burst back-to-back.
+const samplesByCandidate = new Map<string, import("../src/lib/probe-runner").ProbeResult[]>();
+for (let round = 0; round < SAMPLE_ROUNDS; round++) {
+  if (round > 0) await new Promise((resolve) => setTimeout(resolve, 20_000));
+  const roundResults = await probeAll(AGENT_ID_RECEIPT_CANDIDATES, {
+    concurrency: 2,
+    allowPayments: false,
+    skipCache: true,
+  });
+  for (const r of roundResults) {
+    const key = r.candidate.endpoint;
+    if (!samplesByCandidate.has(key)) samplesByCandidate.set(key, []);
+    samplesByCandidate.get(key)!.push(r);
+  }
+  console.error(`round ${round + 1}/${SAMPLE_ROUNDS} complete`);
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+const results: import("../src/lib/probe-runner").ProbeResult[] = [];
+const samplesByEndpoint = new Map<string, { latencyMs: number; statusCode: number | null; reachable: boolean; error?: string }[]>();
+for (const [endpoint, samples] of samplesByCandidate) {
+  // Representative = the successful sample closest to the median latency, so
+  // the metrics are real and the latency is genuinely the median.
+  const successful = samples.filter((s) => s.metrics.reachable);
+  const pool = successful.length > 0 ? successful : samples;
+  const med = median(pool.map((s) => s.metrics.latencyMs));
+  const representative = pool.reduce((best, s) =>
+    Math.abs(s.metrics.latencyMs - med) < Math.abs(best.metrics.latencyMs - med) ? s : best,
+  );
+  results.push(representative);
+  samplesByEndpoint.set(endpoint, samples.map((s) => ({
+    latencyMs: s.metrics.latencyMs,
+    statusCode: s.statusCode ?? null,
+    reachable: s.metrics.reachable,
+    ...(s.error ? { error: s.error } : {}),
+  })));
+}
 
 const manifest = [];
 for (const result of results) {
@@ -71,6 +117,7 @@ for (const result of results) {
   const evidence = buildProbeReceiptEvidence(result, score, {
     measuredAt,
     paymentsAllowed: false,
+    samples: samplesByEndpoint.get(result.candidate.endpoint),
   });
   // The filename is hash-bearing, but the hash is computed over the canonical
   // evidence only — never over the URL at which the evidence is hosted.

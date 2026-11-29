@@ -261,7 +261,8 @@ export async function probeEndpoint(
   candidate: ProbeCandidate,
   spendRemaining: { value: number },
   allowPayments = true,
-  onStage?: ProbeStageListener
+  onStage?: ProbeStageListener,
+  skipCache = false
 ): Promise<ProbeResult> {
   const stage = (s: ProbeStage) => {
     try {
@@ -271,10 +272,13 @@ export async function probeEndpoint(
     }
   };
 
-  // Check cache first
+  // Check cache first (measurement passes that need independent samples
+  // bypass it — a cached copy is the same measurement, not a new one)
   const key = cacheKey(candidate, allowPayments);
-  const cached = getCached(key);
-  if (cached) return { ...cached, fromCache: true };
+  if (!skipCache) {
+    const cached = getCached(key);
+    if (cached) return { ...cached, fromCache: true };
+  }
 
   stage("checking");
 
@@ -469,7 +473,7 @@ export async function probeEndpoint(
       statusCode,
       ...(payment.challengeReceived || payment.paid ? { payment } : {}),
     };
-    setCache(key, result);
+    if (!skipCache) setCache(key, result);
     return result;
   } catch (err: unknown) {
     const latencyMs = Date.now() - start;
@@ -513,9 +517,10 @@ export async function probeAll(
     allowPayments?: boolean;
     onResult?: (result: ProbeResult) => void;
     onStage?: ProbeStageListener;
+    skipCache?: boolean;
   } = {}
 ): Promise<ProbeResult[]> {
-  const { concurrency = 4, allowPayments = true, onResult, onStage } = opts;
+  const { concurrency = 4, allowPayments = true, onResult, onStage, skipCache = false } = opts;
   const results: ProbeResult[] = [];
   const queue = [...candidates];
   const spendRemaining = { value: MAX_OUTBOUND_SPEND_USD };
@@ -524,7 +529,7 @@ export async function probeAll(
     while (queue.length > 0) {
       const candidate = queue.shift();
       if (!candidate) break;
-      const result = await probeEndpoint(candidate, spendRemaining, allowPayments, onStage);
+      const result = await probeEndpoint(candidate, spendRemaining, allowPayments, onStage, skipCache);
       results.push(result);
       try {
         onResult?.(result);

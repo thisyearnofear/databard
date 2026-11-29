@@ -705,6 +705,32 @@ any `publishReceipt` broadcast.
   changelog because it answers "will anything happen with my findings", and
   state ~210 lines honestly
 
+### Multi-sample implementation — done Nov 29, cache bug found and fixed
+
+The first multi-sample run exposed a real bug: all five samples per service
+were byte-identical because `probeEndpoint` has a 1-hour in-memory cache
+(intentional for production probe dedup) — rounds 2–5 were copies of round 1,
+not measurements. Fixed with a `skipCache` bypass threaded through probeAll;
+cached probes also no longer poison the production cache. This is exactly the
+class of bug the critique process exists to catch, and it validates the round:
+without it, anchoring would have frozen fabricated precision.
+
+Real median-of-5 results (samples in each receipt):
+
+- **Pokter 77** — [330, 439, 484, 352, 134]ms, consistently fast
+- **MintBeacon 75** — [1573, 970, 528, 983, 259]ms
+- **Reckon 72** — [4088, 1165, 546, 1744, 246]ms, high variance
+
+The ranking inverted versus single-shot (was Reckon 72 / MintBeacon 77 /
+Pokter 77): MintBeacon's original 362ms was a warm lucky shot, and Reckon's
+1537ms single-shot overstated its typical latency — single samples mislead in
+both directions, as the critique predicted. Receipts now carry the full sample
+arrays, methodology version `2026-11-29.multi-sample.v2`, and "median of N"
+labelling instead of single-shot caveats. Samples may include connection reuse
+within a round-robin process — representative of repeat consumers, noted as a
+measurement texture rather than hidden. Old v1 artifacts remain hosted (links
+in already-sent outreach must not break); the manifest points at v2.
+
 ### Weekend sequencing (Nov 29–30)
 
 1. Multi-sample measurement implementation + re-measurement of the cohort
