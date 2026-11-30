@@ -6,7 +6,22 @@ rules: [forum topic 205](https://forum.anna.partners/t/turn-your-ai-agents-apps-
 Review lessons come from Brume on the same builder account
 (`brume/docs/ANNA.md` §12).
 
-## Current decision, 2026-11-29 — build v0.1.3 first, then reply
+## Status: v0.1.4 submitted 2026-11-30 — under review, reply sent
+
+**Where things stand:** v0.1.4 (version_id 3075) submitted via
+`apps submit-review` → `pending_review`. The share card was removed for
+this version (see the Cloud Agent pass below); the reply email covering
+the resolve flow, the fresh-install test and the share-upload platform
+gap was sent to dev@anna.partners on 2026-11-30. Two account-side
+cleanups done the same day: the two wrong auto-memories ("DataBard is a
+local desktop tool…") deleted from anna.partners/memory — they were
+teaching the chat agent to refuse opening the app — and the working
+narration model for the account is now BYOK Nebius
+(`byok:nebius/zai-org/GLM-5.3-Flash`). Re-verify the chat→open path
+once v0.1.4 is listed (the manifest addendum appears to inject only for
+listed apps; it worked on Nov 24 when v0.1.2 was listed).
+
+## Historical: the 2026-11-29 decision — build v0.1.3 first, then reply
 
 Anna's Nov 29 reply to the v0.1.2 resubmission is not a rejection — it is a
 co-design prompt: move from *finding* issues to *resolving* them. Their
@@ -17,7 +32,7 @@ validation rule; confirmation should gate the export, with the cleaned copy
 and change log after. Owner decision: build it to a quality the platform
 would feature as an example, re-verify locally, then reply.
 
-v0.1.3 (built 2026-11-29, NOT yet cut or submitted):
+v0.1.3 (built 2026-11-29; cut and then superseded by v0.1.4 — see Status):
 
 - **The resolve queue** (`anna/bundle/groups.js`, new): rows that share a
   normalised email but disagree are grouped with their differing fields
@@ -88,11 +103,12 @@ rejected (Meme Lab). Actions taken in the same v0.1.3 cut:
   store) and `share.*`, so the whole publish path runs in QA and captures
   with zero quota.
 
-Remaining before resubmit (P0 order): ~~local suites green~~ → ~~real-model
-prompt check~~ → ~~re-record `messy-sponsor-straight` with decisions~~ →
-~~`capture-listing.mjs` (resolve shots)~~ → upload the six screenshots →
-`apps push` + `apps cut 0.1.3` → fresh-install Cloud Agent pass incl. the
-confirm→apply→share flow → `apps submit-review` re-pin → reply to Anna.
+P0 resubmit sequence — all done: local suites green → real-model prompt
+check → recordings re-made → `capture-listing.mjs` → six screenshots
+uploaded → `apps push` (r4) + `apps cut 0.1.3` → fresh-install Cloud Agent
+pass (found the share blocker) → share removed, r5 push + `apps cut 0.1.4`
+(version_id 3075) → r5 fresh-install pass → `apps submit-review` → reply
+to Anna sent 2026-11-30.
 
 ### Verification, 2026-11-29 (local, all green)
 
