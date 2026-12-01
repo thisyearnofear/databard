@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { AgentIdReceipt, AgentIdUnmeasuredProject } from "@/lib/agent-id-receipts";
 import { scoreTextClass, scoreTintClass } from "@/lib/product/score-tone";
 import { PixelIcon } from "@/components/dither-kit";
+import { PROBE_RECEIPT_REGISTRY_ADDRESS, PROBE_RECEIPT_REGISTRY_URL } from "@/lib/probe-receipt-chain";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -29,7 +30,7 @@ export function AgentIdIndexView({
     <>
       <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-[var(--border)] pb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
         <span>Public accounting — Agent ID services</span>
-        <span>Measured evidence · pre-deployment registry</span>
+        <span>Measured evidence · verified BNB registry</span>
       </div>
       <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--accent)]">
         BNB Chain · Probe Receipts
@@ -43,15 +44,16 @@ export function AgentIdIndexView({
         below is interface-health evidence — not a review, not an endorsement, and not proof of paid-output correctness.
       </p>
 
-      <section className="mt-6 border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-5 py-4" aria-labelledby="registry-state">
+      <section className="mt-6 border border-[var(--success)]/40 bg-[var(--success)]/10 px-5 py-4" aria-labelledby="registry-state">
         <h2 id="registry-state" className="flex items-center gap-2 text-sm font-semibold">
-          <PixelIcon name="warning" size={14} className="text-[var(--warning)]" />
-          Registry not deployed yet — do not send a transaction
+          <PixelIcon name="check" size={14} className="text-[var(--success)]" />
+          Verified registry live — receipts anchored
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-          These receipts are live measurement artifacts. The BNB Chain <code>ProbeReceiptRegistry</code> address will be
-          published here only after deployment and source verification. Until then there is no contract interaction to
-          perform and nothing on this page asks for a wallet, approval, payment, or signature.
+          The BNB Chain <a href={PROBE_RECEIPT_REGISTRY_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">ProbeReceiptRegistry source is verified on BscScan</a>:
+          <code className="break-all"> {PROBE_RECEIPT_REGISTRY_ADDRESS}</code>. The measured receipts below are anchored by publisher transactions linked from each detail page. Nothing on this
+          page asks for a wallet, approval, payment, or signature; Agent ID holders interact only if they independently
+          choose to request a future measurement.
         </p>
       </section>
 
@@ -145,7 +147,7 @@ export function AgentIdIndexView({
       <section className="mt-10 border border-[var(--border)] bg-[var(--surface)] px-5 py-5" aria-labelledby="anchoring-model">
         <h2 id="anchoring-model" className="flex items-center gap-2 text-sm font-semibold">
           <PixelIcon name="lock" size={14} className="text-[var(--accent)]" />
-          What anchoring will mean
+          How anchoring works
         </h2>
         <ol className="mt-4 grid gap-3 text-xs leading-relaxed text-[var(--text-muted)] sm:grid-cols-3">
           <li>
@@ -180,7 +182,7 @@ export function AgentIdIndexView({
             <span className="font-medium text-[var(--text)]">Byte-exact evidence.</span>{" "}
             The canonical JSON bytes are sha256-hashed, then bound to the subject in the registry commitment as
             <code> keccak256(abi.encode(subjectHash, contentHash))</code>. Detail pages show the verification state before
-            anything is anchored.
+            the commitment is checked.
           </li>
           <li>
             <span className="font-medium text-[var(--text)]">Re-checkable.</span>{" "}

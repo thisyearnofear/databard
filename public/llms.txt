@@ -38,18 +38,26 @@ Pages expose `databard_runDemoHealthCheck`, `databard_getTools`, and
 WebMCP (Chromium 146+ with #enable-webmcp-testing). Same tools as above,
 tab-bound transport.
 
-## Probe Receipts — BNB Chain validation (pre-deployment)
+## Probe Receipts — BNB Chain validation registry
 
 Human index: `/probe/agent-id`; canonical evidence artifacts are under
 `/probe/receipts/`; the machine-readable manifest is
 `/probe/receipts/manifest.json`. Current MCP artifacts are median-of-5
 `tools/list` interface-health receipts (methodology
 `2026-11-29.multi-sample.v2`): they do not invoke tools or prove tool-output
-correctness. These are measurement artifacts only. No BNB
-`ProbeReceiptRegistry` contract address has been published yet — do not send a
-transaction based on this file, and do not treat this as BNB x402 support.
-When deployed, this section will carry the exact verified contract address,
-`requestProbe` calldata instructions, and the subject-hash verification flow.
+correctness.
+
+Verified BNB Smart Chain registry:
+`0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314`
+(BscScan source verified; deployment tx
+`0x4584f920450f813e3be8ef4261eced116008ec8fda9896953ccc6f4e1c25f25f`).
+Receipts are publisher-anchored measurements, not user reviews. Agent ID
+holders may signal demand with zero-value `requestProbe(subjectHash, subjectUri)`;
+only Agent ID holders should send that call, and this file is not a payment or
+approval instruction. Verify evidence off-chain by fetching the canonical JSON,
+hashing exact bytes with sha256 for `contentHash`, then recomputing
+`keccak256(abi.encode(subjectHash, contentHash))`. Do not treat this as BNB
+x402 support.
 
 ## Humans
 

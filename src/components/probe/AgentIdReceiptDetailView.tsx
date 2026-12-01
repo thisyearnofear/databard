@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { AgentIdReceipt } from "@/lib/agent-id-receipts";
 import { scoreDitherColor, scoreTintClass } from "@/lib/product/score-tone";
 import { Gauge, PixelIcon } from "@/components/dither-kit";
+import { PROBE_RECEIPT_PUBLISH_TXS, PROBE_RECEIPT_REGISTRY_URL, bscscanTxUrl } from "@/lib/probe-receipt-chain";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -42,7 +43,7 @@ export function AgentIdReceiptDetailView({
       <section className="mt-6 border border-[var(--border)] bg-[var(--surface)] px-5 py-6" aria-labelledby="receipt-title">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--accent)]">Probe receipt · pre-deployment</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--accent)]">Probe receipt · anchored on BNB Chain</p>
             <h1 id="receipt-title" className="mt-2 text-2xl font-bold tracking-tight">{receipt.service}</h1>
             <p className="mt-2 break-all font-mono text-xs text-[var(--accent)]">{evidence.subject.endpoint}</p>
             <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
@@ -59,7 +60,7 @@ export function AgentIdReceiptDetailView({
         <p className="mt-4 border-t border-[var(--border)] pt-4 text-sm leading-relaxed">{evidence.assessment.summary}</p>
         <div className={`mt-4 rounded border px-3 py-2 text-xs ${receipt.hashVerified ? "border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)]" : "border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger)]"}`}>
           {receipt.hashVerified
-            ? "Evidence bytes are canonical and every manifest hash matches. This receipt is eligible to anchor once the verified registry exists."
+            ? "Evidence bytes are canonical, every manifest hash matches, and the measured receipt has been anchored in the verified registry."
             : "Evidence hash verification failed. Do not anchor this artifact until the mismatch is resolved."}
         </div>
       </section>
@@ -142,11 +143,21 @@ export function AgentIdReceiptDetailView({
         <p className="mt-4 text-xs leading-relaxed text-[var(--text-muted)]">
           Off-chain verification: fetch the evidence bytes, canonicalize/parse them, recompute sha256 for contentHash,
           then recompute <code>keccak256(abi.encode(subjectHash, contentHash))</code>. The evidence document also embeds
-          the subject URI, so cross-subject pairing is detectable even before the registry commitment exists.
+          the subject URI, so cross-subject pairing is detectable. The same commitment is now anchored in the verified registry.
         </p>
-        <a href={receipt.evidencePath} className="mt-4 inline-flex min-h-11 items-center font-mono text-xs text-[var(--accent)] hover:underline">
-          Inspect canonical evidence JSON →
-        </a>
+        <div className="mt-4 flex flex-wrap gap-x-5">
+          <a href={receipt.evidencePath} className="inline-flex min-h-11 items-center font-mono text-xs text-[var(--accent)] hover:underline">
+            Inspect canonical evidence JSON →
+          </a>
+          {PROBE_RECEIPT_PUBLISH_TXS[receipt.slug] && (
+            <a href={bscscanTxUrl(PROBE_RECEIPT_PUBLISH_TXS[receipt.slug])} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-mono text-xs text-[var(--accent)] hover:underline">
+              Anchoring transaction ↗
+            </a>
+          )}
+          <a href={PROBE_RECEIPT_REGISTRY_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-mono text-xs text-[var(--accent)] hover:underline">
+            Verified registry ↗
+          </a>
+        </div>
       </section>
 
       <section className="mt-8" aria-labelledby="replicate">

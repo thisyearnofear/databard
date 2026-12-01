@@ -112,12 +112,12 @@ const pokterReceipt: AgentIdReceipt = {
   },
 };
 
-it("Agent ID index leads with measured evidence, pre-deployment safety and honest unmeasured labels", () => {
+it("Agent ID index leads with measured evidence, verified-registry state and honest unmeasured labels", () => {
   const html = renderToStaticMarkup(<AgentIdIndexView receipts={[pokterReceipt]} unmeasured={[{
     name: "BGOAT", href: "https://github.com/kaidilake01/bgoat-agent-id", label: "machine-readable", note: "Manifest verified; not an MCP endpoint.",
   }]} />);
   assert.match(html, /Which Agent ID services answer before money moves/);
-  assert.match(html, /Registry not deployed yet — do not send a transaction/);
+  assert.match(html, /Verified registry live — receipts anchored/);
   assert.match(html, /interface-health evidence/);
   assert.match(html, /hash verified/);
   assert.match(html, /BGOAT/);
@@ -134,6 +134,8 @@ it("Agent ID receipt detail carries hashes, samples, replication and badge evide
   assert.match(html, /Replicate the interface check/);
   assert.match(html, /tools\/list/);
   assert.match(html, /README badge/);
+  assert.match(html, /Anchoring transaction/);
+  assert.match(html, /Verified registry/);
   assert.match(html, /api\/probe\/agent-id-badge\/pokter/);
   assert.match(html, /not proof of paid-output correctness|does not invoke tools/);
 });

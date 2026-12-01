@@ -281,3 +281,30 @@ compensation.
 > think that tradeoff is wrong, that is exactly the finding we need before
 > deployment. Replies by Thursday Dec 4 would let corrections land before the
 > hackathon freeze; all findings will be published unless you ask otherwise.
+
+## December 1 post-deployment interaction pack
+
+Registry is live and verified:
+`0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314`.
+Publisher receipts are already anchored for the three measured services. Those
+publisher writes do **not** count as external demand. The consent-first follow-up
+may now include this exact zero-value `requestProbe` payload for the service's
+own subject, but only after the public index deployment is live and the team has
+confirmed inclusion. Sender must hold an Agent ID and pays only BNB gas; no
+approval, payment, or transfer is involved.
+
+Common transaction fields: `to=0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314`,
+`value=0x0`.
+
+- Reckon subject `probe:mcp:https://reckon.markets/api/mcp`
+  - subjectHash `0xfc6f66571e411e9a4050d4169fd0f97099234acdac65f0c93a8efcc86f13382a`
+  - calldata `0x116d240efc6f66571e411e9a4050d4169fd0f97099234acdac65f0c93a8efcc86f13382a0000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000002870726f62653a6d63703a68747470733a2f2f7265636b6f6e2e6d61726b6574732f6170692f6d6370000000000000000000000000000000000000000000000000`
+- MintBeacon subject `probe:mcp:https://mintbeacon-mcp.wisp.uno/mcp`
+  - subjectHash `0x4f75c4b5f06211912738ada95656fc5b929adecfa46e77dc3efa19a3335e8484`
+  - calldata `0x116d240e4f75c4b5f06211912738ada95656fc5b929adecfa46e77dc3efa19a3335e84840000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000002d70726f62653a6d63703a68747470733a2f2f6d696e74626561636f6e2d6d63702e776973702e756e6f2f6d637000000000000000000000000000000000000000`
+- Pokter subject `probe:mcp:https://pokter.xyz/api/mcp`
+  - subjectHash `0x2aa1ccb2fc228980ae622a9ea8787459601c613931de52a38d11da39517b07e6`
+  - calldata `0x116d240e2aa1ccb2fc228980ae622a9ea8787459601c613931de52a38d11da39517b07e60000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000002470726f62653a6d63703a68747470733a2f2f706f6b7465722e78797a2f6170692f6d637000000000000000000000000000000000000000000000000000000000`
+
+Do not compensate wallets for sending these calls. Track only real external
+transactions; publisher writes and our own test wallets do not count.

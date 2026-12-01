@@ -23,10 +23,9 @@ import registryAbi from "../src/lib/probe-receipt-registry.abi.json";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-function readEnv(name: string, fallback = ""): string {
-  if (process.env[name]) return process.env[name] as string;
+function readEnvFile(name: string, filename: string): string {
   try {
-    const text = fs.readFileSync(path.join(ROOT, ".env"), "utf8");
+    const text = fs.readFileSync(path.join(ROOT, filename), "utf8");
     for (const line of text.split("\n")) {
       const m = line.match(/^([A-Za-z0-9_]+)=(.*)$/);
       if (m && m[1] === name) return m[2].trim().replace(/^"|"$/g, "");
@@ -34,7 +33,12 @@ function readEnv(name: string, fallback = ""): string {
   } catch {
     // ignore
   }
-  return fallback;
+  return "";
+}
+
+function readEnv(name: string, fallback = ""): string {
+  if (process.env[name]) return process.env[name] as string;
+  return readEnvFile(name, ".env.local") || readEnvFile(name, ".env") || fallback;
 }
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--broadcast");
@@ -105,6 +109,13 @@ if (!pk) {
       account,
     });
     output.simulation = "ok";
+    output.estimatedGas = (await publicClient.estimateContractGas({
+      address: registry as `0x${string}`,
+      abi: registryAbi.abi,
+      functionName: "publishReceipt",
+      args: [input],
+      account,
+    })).toString();
   } catch (error) {
     output.simulation = `failed: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`;
     if (broadcast) {

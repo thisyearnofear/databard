@@ -1,6 +1,6 @@
 # Binance Agent ID Hackathon — Probe opportunity
 
-> **Status:** validation in progress; local contract proof complete; not deployed or entered.
+> **Status:** registry deployed and verified on BscScan; first three measured receipts anchored; external Agent ID demand interactions and distribution still incomplete.
 > **Assessed:** November 27, 2026.
 > **Deadline:** December 9, 2026, 08:00 UTC.
 > **Official announcement:** <https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf>
@@ -180,7 +180,7 @@ tradeoff is asynchronous publication and a more visible oracle dependency.
 signed relay only if the first external interactions prove demand and there is
 time before the deadline.
 
-## Implementation runbook — prepared, not deployed
+## Implementation runbook — deployment evidence plus operating procedure
 
 ### Contract proof
 
@@ -205,7 +205,44 @@ Current proof: 9/9 local tests pass; the fork test also passes against the real
 Agent ID registry when `BSC_FORK_RPC_URL` is set. Deployment simulation uses
 about 0.94M gas.
 
-### Measurement and evidence
+#
+## Mainnet deployment and receipt publication — December 1, 2026
+
+The v2 contract is now live and source-verified:
+
+- Registry: `0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314`
+- BscScan: `https://bscscan.com/address/0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314#code`
+- Deployment tx: `0x4584f920450f813e3be8ef4261eced116008ec8fda9896953ccc6f4e1c25f25f`
+- Publisher/deployer: `0x08E529eFc8733038F570DB72240fAF45231d316e`
+- Constructor Agent ID registry: `0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`
+- Verification settings: solc `v0.8.24+commit.e11b9ed9`, optimizer enabled,
+  200 runs, EVM `paris`, MIT license, constructor argument
+  `00000000000000000000000060b9262456de011f7d15a54cdd8c48baaa8b022f`.
+  The Etherscan free API refused chain 56, so verification was completed through
+  the public BscScan single-file form in the user's Ego browser rather than by
+  bypassing Cloudflare or purchasing API access.
+
+Publisher receipt writes, all simulated first and then confirmed successful:
+
+| service | score | tx |
+| --- | ---: | --- |
+| Reckon MCP | 72 | `0xea20edb01da4fc00bac82e2a0b6fc58bc97fea0de425753d7af64ba350ccfe0c` |
+| MintBeacon MCP | 75 | `0xc0097532179d5058581b40c401fb711da099b5eba243ab69db93d80a70ea663e` |
+| Pokter MCP | 77 | `0x6775c7f9c328cf43fc5344c10db440a73e46e6418b4bf36e95a1b0dde049d45f` |
+
+Post-publish reads against BSC mainnet confirm `version=1`, correct score/status,
+subject URI, evidence URI, `contentHash`, and subject-bound `evidenceHash` for
+all three receipts. Operational caveat: `bsc-rpc.publicnode.com` broadcast the
+first write but intermittently answered receipt polling with an archive-token
+error; `https://bsc-mainnet.public.blastapi.io` confirmed the transaction and
+was used for the remaining writes. Never re-send a publication merely because
+receipt polling failed — check the transaction hash on a second RPC first.
+
+These publisher writes are not external Agent ID demand interactions. The
+hackathon interaction gate still requires distinct Agent ID holders to call
+`requestProbe` themselves.
+
+## Measurement and evidence
 
 Generate canonical evidence for the first confirmed MCP services:
 

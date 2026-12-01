@@ -15,10 +15,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const DEPLOY_GAS_ESTIMATE = 940_000n;
 
-function readEnv(name: string, fallback = ""): string {
-  if (process.env[name]) return process.env[name] as string;
+function readEnvFile(name: string, filename: string): string {
   try {
-    const text = fs.readFileSync(path.join(ROOT, ".env"), "utf8");
+    const text = fs.readFileSync(path.join(ROOT, filename), "utf8");
     for (const line of text.split("\n")) {
       const match = line.match(/^([A-Za-z0-9_]+)=(.*)$/);
       if (match && match[1] === name) return match[2].trim().replace(/^"|"$/g, "");
@@ -26,7 +25,12 @@ function readEnv(name: string, fallback = ""): string {
   } catch {
     // ignore
   }
-  return fallback;
+  return "";
+}
+
+function readEnv(name: string, fallback = ""): string {
+  if (process.env[name]) return process.env[name] as string;
+  return readEnvFile(name, ".env.local") || readEnvFile(name, ".env") || fallback;
 }
 
 const deployerKey = readEnv("PROBE_RECEIPTS_DEPLOYER_PK");
