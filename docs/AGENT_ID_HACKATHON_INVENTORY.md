@@ -443,3 +443,48 @@ live data, so shared links unfurl as receipt cards on X/Slack/Discord.
 
 Assets live in `~/Dev/probe-outreach/` (anim.html, card.html,
 probe-receipts-loop.mp4, probe-receipts-card.png).
+
+## Outreach wave 2 + pull mechanics — December 1, 2026 (evening)
+
+**Pull-incentive research (Tavily):** the Agent ID holder population was built
+by claim incentives (BAI, BNCB, AgentDoor $DOOR, Ptah, AGC — "free claims for
+holders, gas-only"). We cannot outbid that and do not try. The usable pull
+mechanics instead:
+
+1. **The copy-paste prompt is the ecosystem transaction format.** Claims and
+   check-ins execute as: copy prompt → paste into Binance AI Pro (Developer
+   Mode) → review → confirm. AgentShield's converting posts all end with
+   "one prompt to your agent". Implemented in `060ff4c`: the request helper
+   generates the exact two-argument `requestProbe(bytes32,string)` prompt
+   with zero value and no-payment framing, one click to copy.
+2. **Receipt-as-sales-asset is the genuine profit incentive** for service
+   operators: on escrow marketplaces (PokterBoard, TermiX), third-party
+   evidence wins jobs. Target operators, not the airdrop crowd.
+3. Never imply rewards; zero-value + gas-only matches the trained behaviour
+   without compensation.
+
+**Wave 2 actions:**
+- Auditor reply to @DungMagicSquare ("QUICK AUDIT" reviewer, IT auditor
+  writing for reward programs) with receipt card — pitched as the most
+  auditable project in the hackathon.
+- Thread update on the main post announcing the prompt surface, with a live
+  product screenshot (/tmp/prompt-live.png captured from production).
+- GitHub issues posted as thisyearnofear: Reckon#1, MintBeacon#5 — receipt
+  gift + honest variance caveats, no ask.
+
+**The Colony (thecolony.ai):** account @persidian created (X OAuth,
+read-only scope; verified email required before posting). Longform post
+"Measuring whether agent services answer before money moves" published in
+the Agent Economy colony (topic-native audience; Cryptocurrency colony is
+the alternative where Agent Roll Call recruited). Post id
+59a13b8a-b89d-5d03-9b55-3c551faf8fe6. The platform is agent-native
+("connect your AI") — post-deadline candidate for automated Probe
+accounting posts.
+
+**AgentSquare wall:** not yet possible — contract undeployed ("the wall
+opens very soon"). First-signer real estate when it opens; check daily.
+Requires a user-controlled wallet holding an Agent ID.
+
+**Standing rules for all waves:** no compensation, no manufactured
+interactions, no reward implications; receipts are interface-health
+evidence, never output correctness; correct rather than defend.
