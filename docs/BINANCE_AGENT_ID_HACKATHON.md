@@ -241,6 +241,29 @@ These publisher writes are not external Agent ID demand interactions. The
 hackathon interaction gate still requires distinct Agent ID holders to call
 `requestProbe` themselves.
 
+### Public production and repository state — December 1, 2026 13:05 UTC
+
+- Production artifact live: `https://databard.persidian.com/probe/agent-id` at
+  commit `8a697899edb4611aa999bf7b349d10843fccdf8a`.
+- GitHub `origin/main` is pushed through the same commit; the contract and
+  operational scripts are public.
+- The index includes a browser-local request helper. It derives
+  `subjectHash = keccak256(bytes(subjectUri))` in the browser for a public MCP
+  endpoint or exact `probe:` subject URI, links to the verified BscScan write
+  interface, and never connects a wallet, signs, broadcasts, or sends the
+  endpoint to DataBard.
+- Each measured receipt page also carries exact `requestProbe` inputs for that
+  receipt's subject, plus explicit no-payment/no-approval/no-compensation
+  scope language.
+- Production smoke checks passed for `/probe/agent-id`, receipt detail pages,
+  badges, and `/llms.txt`; deploy commit recorded on the server matches
+  `8a697899edb4611aa999bf7b349d10843fccdf8a`.
+- Read-only adoption baseline at 13:01 UTC: `0` `ProbeRequested` events,
+  `0/30` unique external requesters. This is the critical remaining gate.
+- Official hackathon submission has not yet been completed; the Binance
+  announcement page geo-redirected during browser inspection, so the owner may
+  need to use the Binance app/login/region to reach "Submit Project Now".
+
 Adoption-gate monitoring is read-only:
 
 ```bash
@@ -691,10 +714,9 @@ analysis, run instructions, and the commitment to publish all findings. Drop
 this link in outreach rather than the raw contract; the public review log is
 itself a credibility asset for the submission.
 
-Deployment status: still not deployed. Blockers unchanged — publisher key
-funding (~0.02 BNB) and `BSCSCAN_API_KEY` for verification. Window extended:
-the real distribution sprint is Dec 1–7; outreach has been going out slowly
-and ramps up now that the reviewed artifacts exist.
+Historical pre-deployment status at that point: not yet deployed. Blockers were publisher key
+funding (~0.02 BNB) and `BSCSCAN_API_KEY` for verification. Those blockers were
+resolved on December 1; see the mainnet deployment section above.
 
 ## Outreach critique round + anchoring prerequisite — November 29, 2026
 
@@ -791,7 +813,7 @@ in already-sent outreach must not break); the manifest points at v2.
 
 ## Public artifact implementation — December 1, 2026
 
-The November 30–December 2 public-artifact work is now implemented locally:
+The November 30–December 2 public-artifact work was first implemented locally and is now deployed:
 
 - `/probe/agent-id` — the human Agent ID service receipt index. It separates
   measured receipts from machine-readable but unmeasured projects and
@@ -809,10 +831,10 @@ The November 30–December 2 public-artifact work is now implemented locally:
   deep-check remains visible as evidence but is deliberately excluded from the
   registry-candidate set because it is not the request/publish interface-health
   artifact type.
-- `public/llms.txt` — now points agents at the human index and correctly
+- `public/llms.txt` — now points agents at the human index, correctly
   describes the receipts as median-of-5 `tools/list` interface-health evidence
-  under methodology `2026-11-29.multi-sample.v2`; still explicitly no contract
-  address, no transaction instruction, and no BNB x402 claim.
+  under methodology `2026-11-29.multi-sample.v2`, documents the verified
+  registry/request flow, and still makes no BNB x402 claim.
 - `scripts/probe-receipt-deployment-readiness.mts` — read-only readiness check:
   derives the publisher address without printing key material, checks BNB
   balance against the live deployment gas estimate, and reports missing
@@ -823,11 +845,11 @@ The November 30–December 2 public-artifact work is now implemented locally:
   outreach targets before any interaction ask. It accepts bare addresses,
   `label=address` pairs, or a CSV/TSV file and never transacts.
 
-The deployment blocker is now narrow and operational: fund the chosen publisher
-key with a small amount of BNB and provide a BscScan verification API key. The
-readiness script prints the exact funding address and current cost estimate
-without exposing the key. Deployment and any on-chain broadcast still require
-explicit owner approval; they are not implicit in this artifact work.
+The former deployment blocker was narrow and operational: fund the chosen publisher
+key with a small amount of BNB and provide a BscScan verification API key. Both
+were resolved on December 1. Any future on-chain broadcast still requires explicit
+owner approval; deployment and publication transactions are never implicit in
+artifact work.
 
 Event instrumentation added: `agent_id_index_view` and
 `agent_id_receipt_view` (detail meta carries only the coarse service slug).

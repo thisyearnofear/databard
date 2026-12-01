@@ -330,6 +330,38 @@ The counter scans `ProbeRequested` events from the verified registry, reports
 unique requester addresses, and never transacts. Publisher `publishReceipt`
 transactions do not count.
 
+## December 1 production/adoption status — 13:05 UTC
+
+Production and source publication are complete:
+
+- Live index: <https://databard.persidian.com/probe/agent-id>
+- Deployed commit: `8a697899edb4611aa999bf7b349d10843fccdf8a`
+- GitHub `origin/main` is pushed through the same commit.
+- The index now includes a browser-local `requestProbe` subject-hash helper.
+  It lets a holder paste any public MCP endpoint or exact `probe:` subject URI,
+  derive the hash locally, and use the verified BscScan write interface. It
+  does not connect a wallet, sign, broadcast, or send the endpoint to DataBard.
+- Measured receipt pages include exact subject inputs for Reckon, MintBeacon,
+  and Pokter plus explicit no-payment/no-approval/no-compensation language.
+- Adoption baseline at 13:01 UTC: `0` request events, `0/30` unique external
+  requesters. Publisher receipt writes remain excluded.
+- Reckon owner pre-check passes: `0xf1e53E3eB8cd8e7D735e51cF21061aA8b0c3eDdd`
+  held one Agent ID at the December 1 check.
+- A read-only scan of official Agent ID `Transfer` events over the latest
+  10,000 blocks at the check time found 155 unique recipient/current-holder
+  addresses. This proves holder density, not contact permission.
+
+The live bottleneck is no longer artifact or contract readiness. It is real
+external demand plus the official Binance project submission. Do not compensate
+wallets, do not manufacture interactions, and do not imply that a request is a
+review, vote, endorsement, payment, approval, or rewarded action.
+
+Monitor with:
+
+```bash
+npx tsx scripts/count-probe-requests.mts
+```
+
 ## December 1 post-deployment interaction pack
 
 Registry is live and verified:
