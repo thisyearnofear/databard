@@ -18,8 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "Agent ID Service Receipts",
       description,
       url: `${PUBLIC_BASE}/probe/agent-id`,
+      images: [{ url: `${PUBLIC_BASE}/api/og/agent-id`, width: 1200, height: 630, alt: "Measured Agent ID service receipts — scores, latency, sha256 evidence" }],
     },
-    twitter: { card: "summary", title: "Agent ID Service Receipts — DataBard Probe", description },
+    twitter: { card: "summary_large_image", title: "Agent ID Service Receipts — DataBard Probe", description },
   };
 }
 

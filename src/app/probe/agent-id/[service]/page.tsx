@@ -21,8 +21,13 @@ export async function generateMetadata({
   return {
     title,
     description,
-    openGraph: { title, description, url: `${PUBLIC_BASE}/probe/agent-id/${receipt.slug}` },
-    twitter: { card: "summary", title, description },
+    openGraph: {
+      title,
+      description,
+      url: `${PUBLIC_BASE}/probe/agent-id/${receipt.slug}`,
+      images: [{ url: `${PUBLIC_BASE}/api/og/agent-id?service=${receipt.slug}`, width: 1200, height: 630, alt: `${receipt.service} probe receipt — score ${receipt.score}` }],
+    },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

@@ -413,3 +413,33 @@ Common transaction fields: `to=0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314`,
 
 Do not compensate wallets for sending these calls. Track only real external
 transactions; publisher writes and our own test wallets do not count.
+
+## X outreach wave 1 — December 1, 2026 (learnings)
+
+Posted from @persidiandotcom: main announcement (video attached, pinned),
+link in first reply, three substantive builder replies (@thxump, @usepokter
+with receipt card, @allinrex/AgentShield). Engagement research applied:
+
+- **Links suppress main-post reach** — put the link in the first reply, never
+  the main post body. Hashtags stay in the main post (#BinanceWalletHackathon
+  is how the community finds each other).
+- **Replies are the distribution mechanism** (27x a like in ranking weight;
+  author-engaged replies ~150x). Answer every response in the first hour.
+- **Founder voice only**: first person, specific numbers, no press-release
+  phrasing, no emoji spam, no fake urgency, no superlatives without proof.
+- **Reply angles that work**: extend the author's thinking, name a trade-off,
+  add technical substance. Never praise-and-shill. Write each reply against
+  the target's actual post content — no copy-paste templates.
+- **Builders are the conversion audience**: they all hold Agent IDs and
+  cross-registration mutual support is the explicit community norm.
+
+**Visual-media rule for future waves (user directive, Dec 1):** make posts and
+replies more visual — attach the receipt card or a per-receipt graphic
+whenever the visual carries real information (scores, hashes, latency). The
+receipt aesthetic is the product's visual identity. OG images now exist for
+unfurled links: `/api/og/agent-id` (cohort card) and
+`/api/og/agent-id?service=<slug>` (single receipt, big score) — both render
+live data, so shared links unfurl as receipt cards on X/Slack/Discord.
+
+Assets live in `~/Dev/probe-outreach/` (anim.html, card.html,
+probe-receipts-loop.mp4, probe-receipts-card.png).
