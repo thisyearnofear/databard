@@ -102,7 +102,7 @@ clear Agent ID integration, or operate adjacent trust/market infrastructure.
 
 ## First-contact draft — do not send automatically
 
-Use this only after the evidence files and contract are live. Adapt the measurement
+The evidence files, verified contract, and production index are now live. Adapt the measurement
 facts; do not imply end-to-end tool correctness from a `tools/list` probe.
 
 > Subject: Probe receipt for <project> — measured Agent ID service evidence
@@ -207,9 +207,10 @@ and that page does not exist yet. Contact in the second wave, after deploy.
 ## Send order + conversion path
 
 1. Send 1–3 today (measured, strongest evidence).
-2. When the registry is live + verified, follow up with exact interaction
+2. The registry is live + verified, so follow up with exact interaction
    instructions: one zero-value `requestProbe` contract call from their Agent
-   ID wallet — calldata printed by `scripts/probe-receipt-request.mts`.
+   ID wallet — calldata printed by `scripts/probe-receipt-request.mts` and the
+   December 1 interaction pack below.
 3. Log every reply (or non-reply after 48h) back into this file — the go/no-go
    gate counts real external wallets, not sends.
 
@@ -229,11 +230,12 @@ and that page does not exist yet. Contact in the second wave, after deploy.
 
 ## December 1 send-prep update — corrected follow-ups, not sent automatically
 
-The public receipt pages are implemented locally at `/probe/agent-id`; do not
-send these links until the production deploy serves them. Reckon's Agent ID
-holder pre-check passes using the already-public owner address from the fork
-validation. Registry interaction asks remain blocked until deployment +
-BscScan verification.
+The public receipt pages are now live in production at `/probe/agent-id`, and the
+registry is deployed + verified on BscScan. Reckon's Agent ID holder pre-check
+passes using the already-public owner address from the fork validation
+(`0xf1e53E3eB8cd8e7D735e51cF21061aA8b0c3eDdd`, balance 1 at the December 1
+check). Consent-first interaction asks may now be sent; do not compensate or
+manufacture wallets.
 
 ### Reckon corrected cohort follow-up (send only after the index is deployed)
 
@@ -281,6 +283,52 @@ compensation.
 > think that tradeoff is wrong, that is exactly the finding we need before
 > deployment. Replies by Thursday Dec 4 would let corrections land before the
 > hackathon freeze; all findings will be published unless you ask otherwise.
+
+### December 1 interaction follow-up — measured cohort
+
+Send only to a project/person who has already consented or replied positively.
+Pick the matching subject row from the interaction pack below.
+
+> Subject: Reckon/MintBeacon/Pokter receipt is anchored — optional demand signal
+>
+> Hi — the ProbeReceiptRegistry is now deployed and source-verified on BNB
+> Smart Chain, and the measured receipt for your service is anchored. Public
+> receipt page: <service-page-url>. Verified contract:
+> https://bscscan.com/address/0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314#code
+>
+> If you genuinely want demand for a fresher or deeper Probe measurement
+> recorded, an Agent ID-holding wallet can send one zero-value
+> `requestProbe(subjectHash, subjectUri)` call. It is not a payment, approval,
+> token transfer, review, or endorsement; it only records demand. The easiest
+> route is BscScan → Write Contract → connect the Agent ID wallet →
+> `requestProbe` with:
+> - subjectHash: `<subject-hash>`
+> - subjectUri: `<subject-uri>`
+>
+> Exact calldata if your wallet supports raw hex sends: `<calldata>`
+> To: `0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314`, value: `0`.
+>
+> Please do not send it unless this is a real signal you want recorded. No
+> compensation or reward is attached.
+
+### December 1 holder-density observation
+
+A read-only scan of the official Agent ID registry's ERC-721 `Transfer` events
+over the latest 10,000 blocks at the check time found 155 transfer events,
+155 unique recipient addresses, and 155 addresses still holding at least one
+Agent ID. This does not provide contact details or permission to message those
+wallets; it only shows that the chain has enough active holders for the
+adoption gate if real ecosystem users choose to signal demand.
+
+Track adoption with:
+
+```bash
+npx tsx scripts/count-probe-requests.mts
+```
+
+The counter scans `ProbeRequested` events from the verified registry, reports
+unique requester addresses, and never transacts. Publisher `publishReceipt`
+transactions do not count.
 
 ## December 1 post-deployment interaction pack
 
