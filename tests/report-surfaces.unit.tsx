@@ -136,6 +136,9 @@ it("Agent ID receipt detail carries hashes, samples, replication and badge evide
   assert.match(html, /README badge/);
   assert.match(html, /Anchoring transaction/);
   assert.match(html, /Verified registry/);
+  assert.match(html, /Agent ID demand signal/);
+  assert.match(html, /zero-value/);
+  assert.match(html, /not a payment, approval, token/);
   assert.match(html, /api\/probe\/agent-id-badge\/pokter/);
   assert.match(html, /not proof of paid-output correctness|does not invoke tools/);
 });

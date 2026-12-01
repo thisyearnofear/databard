@@ -205,7 +205,6 @@ Current proof: 9/9 local tests pass; the fork test also passes against the real
 Agent ID registry when `BSC_FORK_RPC_URL` is set. Deployment simulation uses
 about 0.94M gas.
 
-#
 ## Mainnet deployment and receipt publication — December 1, 2026
 
 The v2 contract is now live and source-verified:
@@ -241,6 +240,17 @@ receipt polling failed — check the transaction hash on a second RPC first.
 These publisher writes are not external Agent ID demand interactions. The
 hackathon interaction gate still requires distinct Agent ID holders to call
 `requestProbe` themselves.
+
+Adoption-gate monitoring is read-only:
+
+```bash
+npx tsx scripts/count-probe-requests.mts
+```
+
+The counter scans `ProbeRequested` events from the verified registry, reports
+unique requester addresses, and never uses publisher credentials. At the
+December 1 production baseline it reported `0/30`; publisher `publishReceipt`
+transactions are anchoring writes, not external demand.
 
 ## Measurement and evidence
 

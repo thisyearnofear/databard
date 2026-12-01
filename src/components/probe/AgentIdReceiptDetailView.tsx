@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { AgentIdReceipt } from "@/lib/agent-id-receipts";
 import { scoreDitherColor, scoreTintClass } from "@/lib/product/score-tone";
 import { Gauge, PixelIcon } from "@/components/dither-kit";
-import { PROBE_RECEIPT_PUBLISH_TXS, PROBE_RECEIPT_REGISTRY_URL, bscscanTxUrl } from "@/lib/probe-receipt-chain";
+import { PROBE_RECEIPT_PUBLISH_TXS, PROBE_RECEIPT_REGISTRY_URL, PROBE_RECEIPT_REGISTRY_WRITE_URL, bscscanTxUrl } from "@/lib/probe-receipt-chain";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -158,6 +158,36 @@ export function AgentIdReceiptDetailView({
             Verified registry ↗
           </a>
         </div>
+      </section>
+
+      <section className="mt-8 border border-[var(--accent)]/40 bg-[var(--accent)]/5 px-5 py-5" aria-labelledby="demand-signal">
+        <h2 id="demand-signal" className="flex items-center gap-2 text-sm font-semibold">
+          <PixelIcon name="wallet" size={14} className="text-[var(--accent)]" />
+          Agent ID demand signal
+        </h2>
+        <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+          If you hold a BNB Agent ID and genuinely want a fresher or deeper Probe measurement of this service, you can
+          record that demand with one zero-value <code>requestProbe</code> call. It is not a payment, approval, token
+          transfer, review, vote, or endorsement; the only cost is ordinary BNB network gas.
+        </p>
+        <ol className="mt-4 grid gap-3 text-xs leading-relaxed text-[var(--text-muted)] sm:grid-cols-3">
+          <li>
+            <span className="font-medium text-[var(--text)]">1 · Open Write Contract.</span>{" "}
+            <a href={PROBE_RECEIPT_REGISTRY_WRITE_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">Open the verified registry on BscScan ↗</a>
+            {" "}and connect the wallet that holds your Agent ID on BNB Smart Chain.
+          </li>
+          <li>
+            <span className="font-medium text-[var(--text)]">2 · Paste the exact subject.</span>
+            <div className="mt-2 break-all border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-[10px]">
+              subjectHash: {receipt.subjectHash}<br />
+              subjectUri: {receipt.subjectUri}
+            </div>
+          </li>
+          <li>
+            <span className="font-medium text-[var(--text)]">3 · Send value 0.</span> Confirm only if this is a real demand
+            signal you want recorded. DataBard does not reward or compensate these transactions.
+          </li>
+        </ol>
       </section>
 
       <section className="mt-8" aria-labelledby="replicate">
