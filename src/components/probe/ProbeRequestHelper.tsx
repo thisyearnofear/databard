@@ -35,6 +35,19 @@ export function ProbeRequestHelper({ presets }: { presets: Preset[] }) {
     }
   }, [endpointInput]);
 
+  const agentPrompt = useMemo(() => {
+    if (!subjectUri.trim() || derived?.error || !derived?.subjectHash) return "";
+    return [
+      `On BNB Smart Chain (chain ID 56), call requestProbe(bytes32,string) on the verified ProbeReceiptRegistry contract at ${PROBE_RECEIPT_REGISTRY_ADDRESS} with value 0 BNB.`,
+      `Use exactly these two arguments:`,
+      ``,
+      `subjectHash: ${derived.subjectHash}`,
+      `subjectUri: ${subjectUri}`,
+      ``,
+      `This records my request for a free interface-health measurement of that service. The call is zero-value: do not send any payment, transfer, approval, or signature beyond this one contract call. The resulting receipt is published publicly at databard.persidian.com/probe/agent-id within minutes.`,
+    ].join("\n");
+  }, [subjectUri, derived]);
+
   function useEndpoint() {
     try {
       setSubjectUri(endpointToMcpSubjectUri(endpointInput));
@@ -142,6 +155,20 @@ export function ProbeRequestHelper({ presets }: { presets: Preset[] }) {
             <button type="button" onClick={() => copy("uri", subjectUri)} className="min-h-11 rounded border border-[var(--border)] px-3 py-2 font-mono text-[11px] text-[var(--text)]">
               {copied === "uri" ? "subject copied" : "copy subjectUri"}
             </button>
+          </div>
+
+          <div className="mt-4 border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)]">One prompt to your agent</span>
+              <button type="button" onClick={() => copy("prompt", agentPrompt)} className="min-h-11 rounded border border-[var(--accent)] px-3 py-2 font-mono text-[11px] text-[var(--accent)]">
+                {copied === "prompt" ? "prompt copied" : "copy agent prompt"}
+              </button>
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              Paste this into Binance AI Pro (Developer Mode) or any agent that transacts for the wallet holding your
+              Agent ID. It carries the exact subject you derived above — review it before confirming.
+            </p>
+            <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap break-all border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-mono text-[11px] leading-relaxed text-[var(--text)]">{agentPrompt}</pre>
           </div>
         </div>
       )}
