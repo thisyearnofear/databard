@@ -9,7 +9,7 @@ const PUBLIC_BASE = (process.env.NEXT_PUBLIC_URL || "https://databard.persidian.
 
 export async function generateMetadata(): Promise<Metadata> {
   const receipts = await getAgentIdReceipts();
-  const description = `${receipts.length} Agent ID ecosystem MCP services measured with median-of-5 interface-health receipts — hash-linked evidence, honest unmeasured labels, and the pre-deployment BNB receipt registry.`;
+  const description = `${receipts.length} Agent ID ecosystem MCP services measured with median-of-5 interface-health receipts — hash-linked evidence, honest unmeasured labels, and a verified BNB receipt registry.`;
   return {
     title: "Agent ID Service Receipts — DataBard Probe",
     description,

@@ -3,6 +3,7 @@ import type { AgentIdReceipt, AgentIdUnmeasuredProject } from "@/lib/agent-id-re
 import { scoreTextClass, scoreTintClass } from "@/lib/product/score-tone";
 import { PixelIcon } from "@/components/dither-kit";
 import { PROBE_RECEIPT_REGISTRY_ADDRESS, PROBE_RECEIPT_REGISTRY_URL } from "@/lib/probe-receipt-chain";
+import { ProbeRequestHelper } from "@/components/probe/ProbeRequestHelper";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -56,6 +57,12 @@ export function AgentIdIndexView({
           choose to request a future measurement.
         </p>
       </section>
+
+      <ProbeRequestHelper presets={receipts.map((receipt) => ({
+        service: receipt.service,
+        subjectUri: receipt.subjectUri,
+        subjectHash: receipt.subjectHash,
+      }))} />
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[

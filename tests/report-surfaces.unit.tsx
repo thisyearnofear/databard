@@ -119,6 +119,8 @@ it("Agent ID index leads with measured evidence, verified-registry state and hon
   assert.match(html, /Which Agent ID services answer before money moves/);
   assert.match(html, /Verified registry live — receipts anchored/);
   assert.match(html, /interface-health evidence/);
+  assert.match(html, /Request a Probe measurement/);
+  assert.match(html, /does not connect a wallet/);
   assert.match(html, /hash verified/);
   assert.match(html, /BGOAT/);
   assert.match(html, /machine-readable/);
