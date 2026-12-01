@@ -921,3 +921,22 @@ artifact work.
 
 Event instrumentation added: `agent_id_index_view` and
 `agent_id_receipt_view` (detail meta carries only the coarse service slug).
+
+### Evening update — December 1, 2026 (~18:30 UTC)
+
+- **OG unfurls fixed**: `/api/og/agent-id` (cohort card) and
+  `/api/og/agent-id?service=<slug>` (single receipt) render live data;
+  probe pages now emit `og:image` + `twitter:card summary_large_image`
+  (`9a92144`). X caches unfurls — only new posts/replies pick them up.
+- **One-prompt request flow live** (`060ff4c`): the helper generates the
+  exact two-argument `requestProbe(bytes32 subjectHash, string subjectUri)`
+  copy-paste prompt for Binance AI Pro developer mode — the ecosystem's
+  native transaction format. Verified end-to-end in a browser.
+- **Outreach waves 1+2 complete** — full detail in
+  `AGENT_ID_HACKATHON_INVENTORY.md` (X posts/replies, GitHub issues on the
+  measured cohort, Colony longform, auditor engagement). Pull-mechanic
+  findings and standing rules recorded there.
+- **The Colony account** @persidian exists (X OAuth read-only) and carries
+  the Agent Economy longform post.
+- Adoption still `0/30` at ~18:07 UTC; scanner healthy and current.
+- Binance official submission still pending user travel (region block).
