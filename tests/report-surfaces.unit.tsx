@@ -115,11 +115,29 @@ const pokterReceipt: AgentIdReceipt = {
 it("Agent ID index leads with measured evidence, verified-registry state and honest unmeasured labels", () => {
   const html = renderToStaticMarkup(<AgentIdIndexView receipts={[pokterReceipt]} unmeasured={[{
     name: "BGOAT", href: "https://github.com/kaidilake01/bgoat-agent-id", label: "machine-readable", note: "Manifest verified; not an MCP endpoint.",
+  }]} requestLoop={[{
+    subjectHash: pokterArtifact.contractInput.subjectHash,
+    subjectUri: pokterEvidence.subject.uri,
+    endpoint: pokterEvidence.subject.endpoint,
+    status: "queued",
+    firstRequester: "0x00000000000000000000000000000000000000aa",
+    requesters: ["0x00000000000000000000000000000000000000aa"],
+    requestTxs: ["0xaaa"],
+    firstBlock: 1,
+    lastBlock: 1,
+    firstRequestedAt: 1,
+    lastRequestedAt: 1,
+    totalRequests: 1,
+    attempts: 0,
+    updatedAt: new Date(0).toISOString(),
   }]} />);
   assert.match(html, /Which Agent ID services answer before money moves/);
   assert.match(html, /Verified registry live — receipts anchored/);
   assert.match(html, /interface-health evidence/);
   assert.match(html, /Request a Probe measurement/);
+  assert.match(html, /Request loop status/);
+  assert.match(html, /queued/);
+  assert.match(html, /public HTTPS MCP endpoints/);
   assert.match(html, /does not connect a wallet/);
   assert.match(html, /hash verified/);
   assert.match(html, /BGOAT/);

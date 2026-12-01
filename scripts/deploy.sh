@@ -297,6 +297,18 @@ ssh "$REMOTE" bash <<EOF
   { printf '%s\n' "\$FILTERED"; printf '%s\n' "\$VRD_CRON"; } | grep -v '^\$' | crontab - \
     || echo "   ⚠️  crontab install failed — existing crontab left untouched"
 
+  # Agent ID Probe request loop: scan new zero-value requestProbe events and
+  # close at most one valid public MCP measurement per run. The route performs
+  # validation/measurement; publication happens only when the publisher key is
+  # present in the persistent server environment. Every 7 minutes.
+  echo "   Installing probe-request-loop cron..."
+  PRL_CRON=\$(echo 'Q1JPTl9TRUNSRVQ9JChncmVwICdeQ1JPTl9TRUNSRVQ9JyAvb3B0L2RhdGFiYXJkLy5lbnYgfCBjdXQgLWQ9IC1mMi0gfCB0ciAtZCAnXDA0MlwwNDcnKSAmJiBjdXJsIC1zIC1tIDI4MCAtWCBQT1NUIC1IICJ4LWNyb24tc2VjcmV0OiAkQ1JPTl9TRUNSRVQiICJodHRwOi8vMTI3LjAuMC4xOjQyMTAwL2FwaS9wcm9iZS9hZ2VudC1pZC9wcm9jZXNzIiA+PiAvb3B0L2RhdGFiYXJkL2xvZ3MvY3Jvbi1wcm9iZS1yZXF1ZXN0LWxvb3AubG9nIDI+JjEK' | base64 -d)
+  PRL_CRON="*/7 * * * * \$PRL_CRON"
+  EXISTING=\$(crontab -l 2>/dev/null || true)
+  FILTERED=\$(printf '%s\n' "\$EXISTING" | grep -v 'probe/agent-id/process' || true)
+  { printf '%s\n' "\$FILTERED"; printf '%s\n' "\$PRL_CRON"; } | grep -v '^\$' | crontab - \
+    || echo "   ⚠️  crontab install failed — existing crontab left untouched"
+
   # Cleanup old releases (keep last 5)
   echo "   Cleaning up old releases..."
   ls -dt "$DEPLOY_DIR/releases/"* 2>/dev/null | tail -n +6 | xargs rm -rf || true

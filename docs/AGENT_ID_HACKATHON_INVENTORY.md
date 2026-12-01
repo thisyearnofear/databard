@@ -330,6 +330,27 @@ The counter scans `ProbeRequested` events from the verified registry, reports
 unique requester addresses, and never transacts. Publisher `publishReceipt`
 transactions do not count.
 
+## December 1 request-loop v2 — implemented locally, deploy pending
+
+The demand path is no longer only a write-only signal in the repo. The new
+worker flow scans `ProbeRequested` events, validates requested subjects,
+measures valid public HTTPS MCP endpoints unpaid, writes canonical evidence to
+the persistent evidence store, publishes through the existing registry, and
+surfaces queued/published/rejected/failed state on `/probe/agent-id` plus
+`/api/probe/agent-id/requests`.
+
+The conservative automation boundary is intentional: exact `probe:mcp:`
+subjects, HTTPS only, standard port only, no credentials, no fragments, no
+private/reserved DNS results, and no redirects followed. Unsupported subjects
+become explicit rejections rather than silent drops. This keeps the request
+loop useful without turning arbitrary user input into an unsafe server-side
+fetch primitive.
+
+Production still needs the web deploy, cron installation, publisher-key check,
+and smoke test. Even after that, the adoption gate remains external and real:
+30 distinct Agent ID holders must choose to transact. Do not manufacture or
+compensate demand.
+
 ## December 1 production/adoption status — 13:05 UTC
 
 Production and source publication are complete:

@@ -151,6 +151,11 @@ export function ProbeRequestHelper({ presets }: { presets: Preset[] }) {
         Smart Chain, paste both inputs into <code>requestProbe</code>, and send value 0. Do this only for real demand;
         there is no reward, compensation, payment, approval, token transfer, review, or endorsement attached.
       </p>
+      <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+        Automated measurement is deliberately narrow: public HTTPS MCP endpoints on the standard HTTPS port. Private
+        addresses, embedded credentials, non-MCP subjects, non-standard ports, and malformed subjects are rejected in
+        the public request-loop status instead of being probed.
+      </p>
     </section>
   );
 }

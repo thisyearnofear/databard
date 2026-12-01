@@ -1,13 +1,13 @@
 # Binance Agent ID Hackathon — Probe opportunity
 
-> **Status:** registry deployed and verified on BscScan; first three measured receipts anchored; external Agent ID demand interactions and distribution still incomplete.
+> **Status:** registry deployed and verified on BscScan; first three measured receipts anchored; request-loop v2 implemented and awaiting production deploy; external Agent ID demand interactions and distribution still incomplete.
 > **Assessed:** November 27, 2026.
 > **Deadline:** December 9, 2026, 08:00 UTC.
 > **Official announcement:** <https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf>
 
 ## Verdict
 
-**Directionally strong, but not commit-ready.** This is a real Probe fit, not
+**Directionally strong; artifact-ready, but adoption is not proven.** This is a real Probe fit, not
 generic hackathon opportunism: Agent ID proves a non-transferable agent
 identity; Probe measures whether the service an agent is about to pay is worth
 paying. That is exactly DataBard's "trust and receipt layer for the agent
@@ -94,10 +94,12 @@ into portable evidence.
 The strongest submission is not "DataBard on BNB Chain." It is a narrow
 vertical:
 
-**Probe Receipts — the quality oracle for the Agent ID economy.** Agent ID
-proves *who* is transacting; Probe proves *what is worth paying*. Agent ID
-holders request or pin a measured service receipt; other agents query that
-evidence before spending money.
+**Probe Receipts — the pre-payment evidence oracle for the Agent ID economy.**
+Agent ID proves *who is asking*; Probe receipts record *what happened when the
+service was measured*. Agent ID holders request measurement; other agents and
+contracts query the resulting evidence before spending money. Do not broaden
+this to a generic quality or reputation claim until output correctness and
+multi-party history are actually measured.
 
 The first market is the hackathon itself: submitted mints, games, marketplaces,
 launchpads, and agent services all need discovery and credibility. A public
@@ -274,6 +276,52 @@ The counter scans `ProbeRequested` events from the verified registry, reports
 unique requester addresses, and never uses publisher credentials. At the
 December 1 production baseline it reported `0/30`; publisher `publishReceipt`
 transactions are anchoring writes, not external demand.
+
+## December 1 request-loop v2 — implemented locally, deploy pending
+
+The asynchronous Option B loop is now implemented without changing or
+redeploying the verified contract:
+
+1. `POST /api/probe/agent-id/process` scans new `ProbeRequested` events from
+   the registry. The route is cron-secret gated and processes at most one
+   subject per invocation so a hostile or slow endpoint cannot monopolise the
+   worker.
+2. `src/lib/probe-request-processor.ts` validates subjects conservatively.
+   Automated measurement is limited to exact `probe:mcp:` subjects naming
+   public HTTPS MCP endpoints on the standard HTTPS port. Embedded credentials,
+   fragments, non-standard ports, non-MCP subjects, malformed URIs, private or
+   reserved DNS results, and unsafe endpoints are rejected publicly rather than
+   silently dropped.
+3. Valid subjects are measured without payments as median-of-3 MCP
+   `tools/list` interface-health checks by default. Redirects are not followed:
+   the exact endpoint named in the subject is the measured subject.
+4. Canonical evidence is written to the persistent data directory and served
+   byte-exactly from `/api/probe/receipt-evidence/[filename]`; the receipt is
+   then published through the existing immutable publisher path.
+5. `/probe/agent-id` now surfaces the public request loop: queued, published,
+   rejected, and failed states; machine-readable status is at
+   `/api/probe/agent-id/requests`.
+6. Published request-loop receipts are merged into the measured receipt index
+   and detail pages after the same canonical-byte/content/subject/evidence hash
+   verification as the static first cohort.
+
+Operator commands:
+
+```bash
+npx tsx scripts/process-probe-requests.mts   # scan and close at most one request
+npx tsx scripts/count-probe-requests.mts     # adoption-gate counter
+```
+
+Production automation is added to `scripts/deploy.sh` as a 7-minute cron
+against the local cron-gated route. Publication requires
+`PROBE_RECEIPTS_PUBLISHER_PK` in the persistent server environment; without it
+the scanner can update demand state but cannot honestly close measurement
+receipts on-chain. No contract redeploy is needed and the adoption-counting
+contract address remains unchanged.
+
+This closes the product loop conceptually, but it is not yet live production
+evidence until deployed and smoke-tested. It also remains interface-health
+measurement, not paid-output correctness or a reputation network.
 
 ## Measurement and evidence
 

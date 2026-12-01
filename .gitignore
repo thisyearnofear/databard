@@ -61,6 +61,8 @@ screenshots-review-v2/
 next-env.d.ts
 data/pageviews.json
 data/probe-verdicts.json
+data/probe-request-loop.json
+data/probe-request-evidence/
 data/exports/
 
 anna/node_modules/

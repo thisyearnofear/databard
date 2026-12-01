@@ -35,6 +35,8 @@ export interface ProbeCandidate {
   agentAddress?: string;
   /** True for DataBard's own listing: probed as a reference but never ranked. */
   reference?: boolean;
+  /** False for exact-endpoint evidence passes: treat redirects as the response instead of following them. */
+  allowRedirects?: boolean;
 }
 
 export interface ProbePayment {
@@ -344,6 +346,7 @@ export async function probeEndpoint(
     const fetchOpts: RequestInit = {
       method,
       signal: controller.signal,
+      redirect: candidate.allowRedirects === false ? "manual" : "follow",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",

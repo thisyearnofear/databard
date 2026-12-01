@@ -14,6 +14,7 @@ import {
   stableStringify,
   type ProbeReceiptEvidence,
 } from "./probe-receipt";
+import { loadProbeRequestLoopState, requestEvidenceDir } from "./probe-request-store";
 
 export interface AgentIdReceiptManifestEntry {
   service: string;
@@ -95,6 +96,72 @@ async function readReceiptEvidence(filename: string): Promise<{ raw: string; evi
   return { raw, evidence: JSON.parse(raw) as ProbeReceiptEvidence };
 }
 
+
+async function readDynamicReceiptEvidence(filename: string): Promise<{ raw: string; evidence: ProbeReceiptEvidence }> {
+  const raw = await fs.readFile(path.join(requestEvidenceDir(), filename), "utf8");
+  return { raw, evidence: JSON.parse(raw) as ProbeReceiptEvidence };
+}
+
+export async function getRequestLoopReceipts(): Promise<AgentIdReceipt[]> {
+  try {
+    const state = await loadProbeRequestLoopState();
+    const rows = await Promise.all(state.records.map(async (record): Promise<AgentIdReceipt | null> => {
+      if (
+        record.status !== "published" ||
+        !record.evidenceFile ||
+        !record.evidenceUri ||
+        !record.contentHash ||
+        !record.evidenceHash ||
+        !record.measuredAt
+      ) return null;
+      try {
+        const { raw, evidence } = await readDynamicReceiptEvidence(record.evidenceFile);
+        const artifact = createProbeReceiptArtifact(evidence, record.evidenceUri);
+        const canonical = stableStringify(evidence);
+        const byteExactCanonical = canonical === raw;
+        const contentHashMatches = artifact.contentHash === record.contentHash;
+        const subjectHashMatches = artifact.contractInput.subjectHash === record.subjectHash;
+        const evidenceHashMatches = artifact.evidenceHash === record.evidenceHash;
+        const manifestFieldsMatch = evidence.subject.uri === record.subjectUri;
+        const hashVerified =
+          byteExactCanonical && contentHashMatches && subjectHashMatches && evidenceHashMatches && manifestFieldsMatch;
+        const slug = record.receiptSlug || `${agentIdReceiptSlug(evidence.subject.name)}-${artifact.contentHash.slice(2, 8)}`;
+        return {
+          slug,
+          service: evidence.subject.name,
+          evidenceFile: record.evidenceFile,
+          evidenceUri: record.evidenceUri,
+          evidencePath: `/api/probe/receipt-evidence/${record.evidenceFile}`,
+          contentHash: artifact.contentHash,
+          evidenceHash: artifact.evidenceHash,
+          subjectUri: evidence.subject.uri,
+          subjectHash: artifact.contractInput.subjectHash,
+          score: artifact.contractInput.score,
+          status: artifact.contractInput.status,
+          statusLabel: evidence.assessment.status,
+          checkedAt: artifact.contractInput.checkedAt,
+          httpStatus: evidence.measurement.statusCode,
+          latencyMs: evidence.measurement.latencyMs,
+          evidence,
+          hashVerified,
+          verification: {
+            byteExactCanonical,
+            contentHashMatches,
+            subjectHashMatches,
+            evidenceHashMatches,
+            manifestFieldsMatch,
+          },
+        };
+      } catch {
+        return null;
+      }
+    }));
+    return rows.filter((row): row is AgentIdReceipt => row !== null);
+  } catch {
+    return [];
+  }
+}
+
 export async function getAgentIdReceipts(): Promise<AgentIdReceipt[]> {
   const manifestRaw = await fs.readFile(path.join(process.cwd(), "public", "probe", "receipts", "manifest.json"), "utf8");
   const manifest = JSON.parse(manifestRaw) as ReceiptManifest;
@@ -149,7 +216,15 @@ export async function getAgentIdReceipts(): Promise<AgentIdReceipt[]> {
     }),
   );
 
-  return rows.sort((a, b) => b.score - a.score || a.service.localeCompare(b.service));
+  const dynamicRows = await getRequestLoopReceipts();
+  const bySubject = new Map<string, AgentIdReceipt>();
+  for (const row of [...rows, ...dynamicRows]) {
+    const key = row.subjectHash.toLowerCase();
+    const existing = bySubject.get(key);
+    if (!existing || row.checkedAt >= existing.checkedAt) bySubject.set(key, row);
+  }
+
+  return [...bySubject.values()].sort((a, b) => b.score - a.score || a.service.localeCompare(b.service));
 }
 
 export async function getAgentIdReceipt(slug: string): Promise<AgentIdReceipt | null> {

@@ -47,6 +47,12 @@ Human index: `/probe/agent-id`; canonical evidence artifacts are under
 `2026-11-29.multi-sample.v2`): they do not invoke tools or prove tool-output
 correctness.
 
+Agent ID request-loop status is machine-readable at `/api/probe/agent-id/requests`.
+Valid requested MCP subjects are measured unpaid as median-of-3 `tools/list`
+interface-health receipts; hash-named canonical evidence is served from
+`/api/probe/receipt-evidence/`. Unsupported or unsafe subjects are explicitly
+rejected in the status feed rather than silently dropped.
+
 Verified BNB Smart Chain registry:
 `0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314`
 (BscScan source verified; deployment tx

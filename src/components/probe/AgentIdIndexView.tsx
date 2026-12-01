@@ -4,6 +4,7 @@ import { scoreTextClass, scoreTintClass } from "@/lib/product/score-tone";
 import { PixelIcon } from "@/components/dither-kit";
 import { PROBE_RECEIPT_REGISTRY_ADDRESS, PROBE_RECEIPT_REGISTRY_URL } from "@/lib/probe-receipt-chain";
 import { ProbeRequestHelper } from "@/components/probe/ProbeRequestHelper";
+import type { ProbeRequestLoopRecord, ProbeRequestLoopStatus } from "@/lib/probe-request-loop";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -15,12 +16,25 @@ function labelClass(label: AgentIdUnmeasuredProject["label"]): string {
   return "border-[var(--border)] text-[var(--text-muted)]";
 }
 
+function requestStatusClass(status: ProbeRequestLoopStatus): string {
+  if (status === "published") return "border-[var(--success)]/50 text-[var(--success)]";
+  if (status === "queued") return "border-[var(--warning)]/50 text-[var(--warning)]";
+  if (status === "failed") return "border-[var(--danger)]/50 text-[var(--danger)]";
+  return "border-[var(--border)] text-[var(--text-muted)]";
+}
+
+function shortHash(value: string): string {
+  return value.length > 14 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value;
+}
+
 export function AgentIdIndexView({
   receipts,
   unmeasured,
+  requestLoop = [],
 }: {
   receipts: AgentIdReceipt[];
   unmeasured: AgentIdUnmeasuredProject[];
+  requestLoop?: ProbeRequestLoopRecord[];
 }) {
   const healthy = receipts.filter((receipt) => receipt.statusLabel === "healthy").length;
   const verified = receipts.filter((receipt) => receipt.hashVerified).length;
@@ -63,6 +77,65 @@ export function AgentIdIndexView({
         subjectUri: receipt.subjectUri,
         subjectHash: receipt.subjectHash,
       }))} />
+
+      <section className="mt-6 border border-[var(--border)] bg-[var(--surface)] px-5 py-4" aria-labelledby="request-loop">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="request-loop" className="flex items-center gap-2 text-sm font-semibold">
+            <PixelIcon name="chain" size={14} className="text-[var(--accent)]" />
+            Request loop status
+          </h2>
+          <a href="/api/probe/agent-id/requests" className="font-mono text-[11px] text-[var(--accent)] hover:underline">
+            machine status →
+          </a>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+          New <code>ProbeRequested</code> events are scanned from the registry, validated conservatively, measured only
+          when they name public HTTPS MCP endpoints, and then anchored by the publisher. Unsupported or unsafe subjects
+          are labelled rather than silently dropped.
+        </p>
+        {requestLoop.length === 0 ? (
+          <p className="mt-3 border border-[var(--border)] px-3 py-3 text-xs text-[var(--text-muted)]">
+            No external <code>requestProbe</code> events have been seen yet. The first valid request will appear here
+            with its measurement state.
+          </p>
+        ) : (
+          <ol className="mt-3 flex flex-col gap-2">
+            {requestLoop.slice(0, 8).map((request) => (
+              <li key={request.subjectHash} className="border border-[var(--border)] px-3 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] ${requestStatusClass(request.status)}`}>
+                    {request.status}
+                  </span>
+                  <span className="break-all font-mono text-xs text-[var(--text)]">{request.endpoint || request.subjectUri}</span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {request.totalRequests} request{request.totalRequests === 1 ? "" : "s"} from {request.requesters.length} holder{request.requesters.length === 1 ? "" : "s"} ·
+                  last requested {new Date(request.lastRequestedAt * 1000).toUTCString()}
+                  {request.publishTx ? (
+                    <>
+                      {" · published "}
+                      <a href={`https://bscscan.com/tx/${request.publishTx}`} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">
+                        {shortHash(request.publishTx)}
+                      </a>
+                    </>
+                  ) : null}
+                  {request.receiptSlug ? (
+                    <>
+                      {" · "}
+                      <Link href={`/probe/agent-id/${request.receiptSlug}`} className="text-[var(--accent)] hover:underline">
+                        receipt
+                      </Link>
+                    </>
+                  ) : null}
+                </p>
+                {request.statusReason ? (
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{request.statusReason}</p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
