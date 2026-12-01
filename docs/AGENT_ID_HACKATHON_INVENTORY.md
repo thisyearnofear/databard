@@ -330,7 +330,7 @@ The counter scans `ProbeRequested` events from the verified registry, reports
 unique requester addresses, and never transacts. Publisher `publishReceipt`
 transactions do not count.
 
-## December 1 request-loop v2 — implemented locally, deploy pending
+## December 1 request-loop v2 — deployed, fork-verified end-to-end
 
 The demand path is no longer only a write-only signal in the repo. The new
 worker flow scans `ProbeRequested` events, validates requested subjects,
@@ -346,10 +346,14 @@ become explicit rejections rather than silent drops. This keeps the request
 loop useful without turning arbitrary user input into an unsafe server-side
 fetch primitive.
 
-Production still needs the web deploy, cron installation, publisher-key check,
-and smoke test. Even after that, the adoption gate remains external and real:
-30 distinct Agent ID holders must choose to transact. Do not manufacture or
-compensate demand.
+Deployed December 1 (commit `306f339`) and verified end-to-end on a mainnet
+fork: an impersonated Agent ID holder's `requestProbe` was scanned, validated,
+measured live against the requested MCP endpoint, and published; the on-chain
+`contentHash` matched the byte-exact evidence file sha256. Production's first
+live scan reported `publisherConfigured: true`; the 7-minute cron is
+installed. There are still zero external `requestProbe` events: the adoption
+gate remains external and real — 30 distinct Agent ID holders must choose to
+transact. Do not manufacture or compensate demand.
 
 ## December 1 production/adoption status — 13:05 UTC
 

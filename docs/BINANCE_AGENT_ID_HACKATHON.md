@@ -1,6 +1,6 @@
 # Binance Agent ID Hackathon — Probe opportunity
 
-> **Status:** registry deployed and verified on BscScan; first three measured receipts anchored; request-loop v2 implemented and awaiting production deploy; external Agent ID demand interactions and distribution still incomplete.
+> **Status:** registry deployed and verified on BscScan; first three measured receipts anchored; request-loop v2 deployed to production and verified end-to-end on a mainnet fork; external Agent ID demand interactions and distribution still incomplete.
 > **Assessed:** November 27, 2026.
 > **Deadline:** December 9, 2026, 08:00 UTC.
 > **Official announcement:** <https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf>
@@ -277,7 +277,7 @@ unique requester addresses, and never uses publisher credentials. At the
 December 1 production baseline it reported `0/30`; publisher `publishReceipt`
 transactions are anchoring writes, not external demand.
 
-## December 1 request-loop v2 — implemented locally, deploy pending
+## December 1 request-loop v2 — deployed, fork-verified end-to-end
 
 The asynchronous Option B loop is now implemented without changing or
 redeploying the verified contract:
@@ -319,9 +319,29 @@ the scanner can update demand state but cannot honestly close measurement
 receipts on-chain. No contract redeploy is needed and the adoption-counting
 contract address remains unchanged.
 
-This closes the product loop conceptually, but it is not yet live production
-evidence until deployed and smoke-tested. It also remains interface-health
-measurement, not paid-output correctness or a reputation network.
+Production verification, December 1 (commit `306f339`):
+
+- End-to-end mainnet-fork test: an impersonated Agent ID holder's zero-value
+  `requestProbe` emitted `ProbeRequested`; the processor scanned the event,
+  validated the subject, measured `https://reckon.markets/api/mcp` live,
+  wrote canonical evidence, and published. The on-chain `contentHash` matched
+  the sha256 of the byte-exact evidence file; state moved to `published` with
+  evidence file, publication tx, and receipt slug. One caveat found in
+  testing: the contract rejects `checkedAt` timestamps ahead of
+  `block.timestamp` (`InvalidCheckedAt`), so a failed attempt retries on the
+  next run — self-healing because chain time only moves forward.
+- Production deploy passed the health gate; `publisherConfigured: true` on the
+  first live scan (blocks 136803705–136820796, zero events — no external
+  requests yet). The 7-minute cron is installed and the public surface shows
+  the request-loop status section.
+- `/probe/agent-id` returns 200 with request-loop state;
+  `/api/probe/agent-id/requests` returns machine-readable counts;
+  `/api/probe/receipt-evidence/[filename]` 404s for unknown files.
+
+This closes the product loop for real demand. It remains interface-health
+measurement, not paid-output correctness or a reputation network, and there
+are still zero external `requestProbe` interactions — the adoption gate is
+the binding constraint.
 
 ## Measurement and evidence
 
