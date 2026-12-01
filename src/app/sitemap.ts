@@ -21,6 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/earn",
     "/agents",
     "/probe",
+    "/probe/agent-id",
     "/benchmarks/beam",
     "/labs",
     "/labs/beam-audit",

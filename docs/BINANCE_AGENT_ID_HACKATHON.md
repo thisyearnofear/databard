@@ -741,3 +741,46 @@ in already-sent outreach must not break); the manifest points at v2.
    funding-blocked; the note's own gate applies (first render within two
    hours or stop; Page+Email only; nothing touches the production bundle;
    unsubmitted by Sunday night means abandoned)
+
+## Public artifact implementation — December 1, 2026
+
+The November 30–December 2 public-artifact work is now implemented locally:
+
+- `/probe/agent-id` — the human Agent ID service receipt index. It separates
+  measured receipts from machine-readable but unmeasured projects and
+  contract-only/unmeasured projects; it does not invent scores for surfaces
+  Probe cannot measure.
+- `/probe/agent-id/[service]` — per-service receipt pages for Reckon,
+  MintBeacon, and Pokter. Each page carries the score breakdown, all five
+  latency samples, caveats, exact replication command, subject/content/evidence
+  hashes, canonical JSON link, and README badge markdown.
+- `/api/probe/agent-id-badge/[service]` — evidence-linked SVG badges. A hash
+  mismatch renders as `hash mismatch` rather than presenting the score as valid.
+- `src/lib/agent-id-receipts.ts` — loads the public manifest and re-verifies
+  byte-exact canonical JSON, contentHash, subjectHash, evidenceHash, and the
+  manifest fields before any receipt is labelled anchorable. The paid Barker
+  deep-check remains visible as evidence but is deliberately excluded from the
+  registry-candidate set because it is not the request/publish interface-health
+  artifact type.
+- `public/llms.txt` — now points agents at the human index and correctly
+  describes the receipts as median-of-5 `tools/list` interface-health evidence
+  under methodology `2026-11-29.multi-sample.v2`; still explicitly no contract
+  address, no transaction instruction, and no BNB x402 claim.
+- `scripts/probe-receipt-deployment-readiness.mts` — read-only readiness check:
+  derives the publisher address without printing key material, checks BNB
+  balance against the live deployment gas estimate, and reports missing
+  prerequisites. Current local result: publisher key present, balance zero,
+  `BSCSCAN_API_KEY` missing, registry not deployed. At the checked gas price the
+  estimated deployment cost was about 0.000047 BNB before margin.
+- `scripts/check-agent-id-holders.mts` — read-only `balanceOf` pre-checks for
+  outreach targets before any interaction ask. It accepts bare addresses,
+  `label=address` pairs, or a CSV/TSV file and never transacts.
+
+The deployment blocker is now narrow and operational: fund the chosen publisher
+key with a small amount of BNB and provide a BscScan verification API key. The
+readiness script prints the exact funding address and current cost estimate
+without exposing the key. Deployment and any on-chain broadcast still require
+explicit owner approval; they are not implicit in this artifact work.
+
+Event instrumentation added: `agent_id_index_view` and
+`agent_id_receipt_view` (detail meta carries only the coarse service slug).

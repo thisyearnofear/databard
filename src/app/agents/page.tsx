@@ -57,11 +57,12 @@ export default function AgentsPage() {
                 { title: "Check your data — free example", href: "#try-health-check", note: "Demo data", icon: "check" },
                 { title: "Check a service — free preview", href: "/probe", note: "Gate check only, not paid output", icon: "search" },
                 { title: "Marketplace health index", href: "/probe/marketplace", note: "Unpaid listing checks", icon: "chart" },
+                { title: "Agent ID receipts", href: "/probe/agent-id", note: "Median-of-5 evidence", icon: "chain" },
                 { title: "Check an anchored report", href: "/verify", note: "No wallet needed", icon: "link" },
               ].map((item) => (
                 <li key={item.href}>
                   <Link href={item.href} className="group flex min-h-11 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
-                    <PixelIcon name={item.icon as "check" | "search" | "chart" | "link"} size={14} className="shrink-0 text-[var(--accent)]" />
+                    <PixelIcon name={item.icon as "check" | "search" | "chart" | "link" | "chain"} size={14} className="shrink-0 text-[var(--accent)]" />
                     <span className="min-w-0 flex-1 text-sm font-semibold transition-colors group-hover:text-[var(--accent)]">{item.title}</span>
                     <span className="hidden shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)] sm:inline">{item.note}</span>
                     <span aria-hidden="true" className="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]">→</span>

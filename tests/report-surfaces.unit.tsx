@@ -9,6 +9,11 @@ import { PublicationFrame, publicationStage } from "../src/components/editions/P
 import { createEvidenceReceipt } from "../src/lib/evidence-receipt";
 import { reportEvidence } from "../src/lib/report-evidence";
 import { computeEarnEdition, sponsorFocus, type EarnListing } from "../src/lib/superteam-earn";
+import { AgentIdIndexView } from "../src/components/probe/AgentIdIndexView";
+import { AgentIdReceiptDetailView } from "../src/components/probe/AgentIdReceiptDetailView";
+import { createProbeReceiptArtifact, type ProbeReceiptEvidence } from "../src/lib/probe-receipt";
+import type { AgentIdReceipt } from "../src/lib/agent-id-receipts";
+import pokterEvidenceJson from "../public/probe/receipts/pokter-mcp-d9d34398da.json";
 
 it("renders a real initial report, native selectors and a matching report link", () => {
   const html = renderToStaticMarkup(<ReportExampleSwitcher examples={[{
@@ -76,4 +81,59 @@ it("publication progress follows real states and never marks an uncertain paymen
   assert.match(html, /aria-label="Publication progress"/);
   assert.match(html, /aria-current="step"[^>]*>[\s\S]*?Confirm/);
   assert.doesNotMatch(html, /Published<span class="sr-only"> complete/);
+});
+
+const pokterEvidence = pokterEvidenceJson as unknown as ProbeReceiptEvidence;
+const pokterArtifact = createProbeReceiptArtifact(pokterEvidence, "https://databard.persidian.com/probe/receipts/pokter-mcp-d9d34398da.json");
+const pokterReceipt: AgentIdReceipt = {
+  slug: "pokter",
+  service: "Pokter MCP",
+  evidenceFile: "public/probe/receipts/pokter-mcp-d9d34398da.json",
+  evidenceUri: "https://databard.persidian.com/probe/receipts/pokter-mcp-d9d34398da.json",
+  evidencePath: "/probe/receipts/pokter-mcp-d9d34398da.json",
+  contentHash: pokterArtifact.contentHash,
+  evidenceHash: pokterArtifact.evidenceHash,
+  subjectUri: pokterEvidence.subject.uri,
+  subjectHash: pokterArtifact.contractInput.subjectHash,
+  score: pokterArtifact.contractInput.score,
+  status: pokterArtifact.contractInput.status,
+  statusLabel: pokterEvidence.assessment.status,
+  checkedAt: pokterArtifact.contractInput.checkedAt,
+  httpStatus: 200,
+  latencyMs: pokterEvidence.measurement.latencyMs,
+  evidence: pokterEvidence,
+  hashVerified: true,
+  verification: {
+    byteExactCanonical: true,
+    contentHashMatches: true,
+    subjectHashMatches: true,
+    evidenceHashMatches: true,
+    manifestFieldsMatch: true,
+  },
+};
+
+it("Agent ID index leads with measured evidence, pre-deployment safety and honest unmeasured labels", () => {
+  const html = renderToStaticMarkup(<AgentIdIndexView receipts={[pokterReceipt]} unmeasured={[{
+    name: "BGOAT", href: "https://github.com/kaidilake01/bgoat-agent-id", label: "machine-readable", note: "Manifest verified; not an MCP endpoint.",
+  }]} />);
+  assert.match(html, /Which Agent ID services answer before money moves/);
+  assert.match(html, /Registry not deployed yet — do not send a transaction/);
+  assert.match(html, /interface-health evidence/);
+  assert.match(html, /hash verified/);
+  assert.match(html, /BGOAT/);
+  assert.match(html, /machine-readable/);
+  assert.match(html, /Arbitrary reviews and owner-controlled scores are outside the design/);
+});
+
+it("Agent ID receipt detail carries hashes, samples, replication and badge evidence", () => {
+  const html = renderToStaticMarkup(<AgentIdReceiptDetailView receipt={pokterReceipt} publicBase="https://databard.persidian.com" />);
+  assert.match(html, /Hash verification/);
+  assert.match(html, /subjectHash/);
+  assert.match(html, /contentHash · sha256\(canonical JSON bytes\)/);
+  assert.match(html, /#1 · 330ms · HTTP 200/);
+  assert.match(html, /Replicate the interface check/);
+  assert.match(html, /tools\/list/);
+  assert.match(html, /README badge/);
+  assert.match(html, /api\/probe\/agent-id-badge\/pokter/);
+  assert.match(html, /not proof of paid-output correctness|does not invoke tools/);
 });

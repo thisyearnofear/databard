@@ -15,6 +15,10 @@ import type { ProbeScore } from "./probe-scorer";
 
 export const PROBE_RECEIPT_SCHEMA = "databard.probe-receipt.v1";
 export const PROBE_RECEIPT_METHODOLOGY_VERSION = "2026-11-27.single-shot.v1";
+export const PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI = "2026-11-29.multi-sample.v2";
+export type ProbeReceiptMethodologyVersion =
+  | typeof PROBE_RECEIPT_METHODOLOGY_VERSION
+  | typeof PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI;
 
 export const RECEIPT_STATUS_CODES = {
   healthy: 1,
@@ -59,7 +63,7 @@ export interface ProbeReceiptEvidence {
     summary: string;
   };
   methodology: {
-    version: typeof PROBE_RECEIPT_METHODOLOGY_VERSION;
+    version: ProbeReceiptMethodologyVersion;
     runner: "databard-probe-runner";
     scorer: "databard-probe-scorer";
     paymentsAllowed: boolean;
@@ -238,7 +242,7 @@ export function buildProbeReceiptEvidence(
       })(),
     },
     methodology: {
-      version: opts.samples && opts.samples.length > 1 ? "2026-11-29.multi-sample.v2" : PROBE_RECEIPT_METHODOLOGY_VERSION,
+      version: opts.samples && opts.samples.length > 1 ? PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI : PROBE_RECEIPT_METHODOLOGY_VERSION,
       runner: "databard-probe-runner",
       scorer: "databard-probe-scorer",
       paymentsAllowed: opts.paymentsAllowed ?? false,

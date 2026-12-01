@@ -87,6 +87,8 @@ Funnel (GTM instrumentation):
 - `earn_index_view` — visited `/earn` (sponsor report index)
 - `shared_clip_play` — played the clip on a shared score-card page
 - `marketplace_index_view` — visited `/probe/marketplace` (OKX.AI health index)
+- `agent_id_index_view` — visited `/probe/agent-id` (BNB Agent ID receipt index)
+- `agent_id_receipt_view` — opened an Agent ID receipt detail page (meta: service slug)
 - `service_score_lookup` — `databard_service_score` tool called
 - `pro_payment_recovery` — Pro checkout needed a re-check (meta: method, via=auto|manual, reason)
 - `briefing_paid` — paid x402 `databard_briefing` call served (server-side `recordEvent`; meta: mode=marketplace|schema, scope, audio)
@@ -142,6 +144,9 @@ Scheduled digest emails use `src/lib/notifications.ts`. Two methods:
 - `scripts/probe-receipt-measure.mts` — measures first Agent ID ecosystem MCP candidates and writes canonical evidence JSON
 - `scripts/probe-receipt-request.mts` — prints zero-value `requestProbe` calldata for an Agent ID holder; never broadcasts
 - `scripts/publish-probe-receipt.mts` — dry-runs or explicitly broadcasts publisher receipt writes with `PROBE_RECEIPTS_*` env
+- `src/lib/agent-id-receipts.ts` + `src/app/probe/agent-id/` — public BNB Agent ID receipt index/detail pages with byte/hash verification; `src/app/api/probe/agent-id-badge/[service]/route.ts` serves evidence-linked badges
+- `scripts/probe-receipt-deployment-readiness.mts` — read-only deploy readiness/funding check; never prints key material or broadcasts
+- `scripts/check-agent-id-holders.mts` — read-only Agent ID `balanceOf` pre-checks for outreach targets; never transacts
 - `src/app/api/agent/probe/route.ts` — PAID A2MCP tool (x402, $0.25): probes candidate services, returns ranked verdict + cost receipt + optional on-chain attestation
 - `src/app/api/probe/preview/route.ts` — FREE preview of Probe (default candidates, outbound payments disabled, 10/hr rate limit) for browser demos
 - `src/app/probe/page.tsx` — Probe demo UI (question input, free preview, paid-endpoint check with 402 explainer, ranked result cards, cost + attestation)

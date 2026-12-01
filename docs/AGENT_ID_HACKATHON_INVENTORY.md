@@ -226,3 +226,58 @@ and that page does not exist yet. Contact in the second wave, after deploy.
   AgentTrust, and the two AgentBoard projects first.
 - Track whether any additional hackathon projects expose MCP, A2A agent cards,
   x402-paid endpoints, or machine-readable service manifests.
+
+## December 1 send-prep update — corrected follow-ups, not sent automatically
+
+The public receipt pages are implemented locally at `/probe/agent-id`; do not
+send these links until the production deploy serves them. Reckon's Agent ID
+holder pre-check passes using the already-public owner address from the fork
+validation. Registry interaction asks remain blocked until deployment +
+BscScan verification.
+
+### Reckon corrected cohort follow-up (send only after the index is deployed)
+
+> Subject: Re-measured Reckon receipt — median of 5
+>
+> Hi — following up on the Probe receipt note with a measurement correction.
+> The first receipt was single-shot, and single latency samples can mislead in
+> either direction. We re-measured Reckon's public MCP interface as a
+> median-of-5 interface-health check: HTTP 200, median 1165ms, samples
+> [4088, 1165, 546, 1744, 246]ms, score 72. The exact evidence and methodology:
+> https://databard.persidian.com/probe/receipts/reckon-mcp-134207dfac.json
+>
+> Honest scope: this is an interface-health measurement, not a review or proof
+> of tool-output correctness. The exact request is in the file.
+>
+> The public receipt page is here once live:
+> https://databard.persidian.com/probe/agent-id/reckon — no action is requested
+> in this email. Would you prefer Reckon included in the public index, or left
+> out? If anything is mischaracterised, send the correction and we will amend
+> the record.
+
+Only after the registry is deployed and verified may a separate follow-up ask
+whether an Agent ID holder wants to send the zero-value `requestProbe` call.
+That later message must include the exact calldata and must not offer
+compensation.
+
+### Reviewer wave template (Mon Dec 1; replies needed by Thu Dec 4)
+
+> Subject: Review round 2 — 210-line ProbeReceiptRegistry before BNB deployment
+>
+> Hi — asking for a pre-deployment review of ProbeReceiptRegistry, a minimal
+> Agent ID-gated evidence notary for measured agent-service receipts. Round 1
+> already happened; its changes are implemented and documented: subject-bound
+> evidence commitments, freshness monotonicity, versioned replacement events,
+> NatSpec hash/status documentation, and a pinned live-BSC fork test.
+>
+> Review request with commit-pinned links, run instructions, our own threat
+> analysis, and the five questions we most want pressure-tested:
+> https://github.com/thisyearnofear/databard/issues/1
+>
+> The key custody question is explicit: the immutable publisher can forge a
+> score but cannot forge the publicly re-measurable evidence, so forged receipts
+> are provably false. We are not claiming "no privileged key" or "no
+> funds-adjacent risk" — `isSafeToPay` makes receipt integrity matter. If you
+> think that tradeoff is wrong, that is exactly the finding we need before
+> deployment. Replies by Thursday Dec 4 would let corrections land before the
+> hackathon freeze; all findings will be published unless you ask otherwise.

@@ -58,6 +58,8 @@ export const EVENT_TYPES = [
   "earn_index_view",          // visited /earn (sponsor report index)
   "shared_clip_play",         // played the clip on a shared score-card page
   "marketplace_index_view",   // visited /probe/marketplace (OKX.AI health index)
+  "agent_id_index_view",      // visited /probe/agent-id (BNB Agent ID receipt index)
+  "agent_id_receipt_view",    // opened an Agent ID receipt detail page (meta: service)
   "service_score_lookup",     // databard_service_score A2MCP tool was called
   "pro_payment_recovery",     // Pro checkout needed a re-check (meta: method, via, reason)
   // Story-layer events (Phase 1 progressive disclosure)
