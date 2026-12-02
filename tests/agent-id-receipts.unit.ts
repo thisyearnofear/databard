@@ -6,8 +6,9 @@ void (async () => {
 
   assert.equal(agentIdReceiptSlug("Reckon MCP"), "reckon");
   assert.equal(agentIdReceiptSlug("MintBeacon MCP"), "mintbeacon");
-  assert.deepEqual(receipts.map((receipt) => receipt.slug), ["pokter", "mintbeacon", "reckon"]);
-  assert.equal(receipts.length, 3, "deep-check evidence is excluded from registry candidates");
+  assert.equal(agentIdReceiptSlug("Moltbook MCP"), "moltbook");
+  assert.deepEqual(receipts.map((receipt) => receipt.slug), ["moltbook", "pokter", "mintbeacon", "reckon"]);
+  assert.equal(receipts.length, 4, "deep-check evidence is excluded from registry candidates");
 
   for (const receipt of receipts) {
     assert.equal(receipt.hashVerified, true, `${receipt.slug} evidence hashes verify`);
