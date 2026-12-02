@@ -55,6 +55,16 @@ function slugify(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
+// Optional JSON override measuring other endpoints through the identical pipeline,
+// e.g. PROBE_MEASURE_CANDIDATES_JSON='[{"name":"X MCP","endpoint":"https://x/mcp","method":"POST"}]'
+const candidates: ProbeCandidate[] = process.env.PROBE_MEASURE_CANDIDATES_JSON
+  ? JSON.parse(process.env.PROBE_MEASURE_CANDIDATES_JSON).map((c: ProbeCandidate) => ({
+      ...c,
+      body: c.body ?? MCP_TOOLS_LIST,
+      knownPriceUsd: c.knownPriceUsd ?? 0,
+    }))
+  : AGENT_ID_RECEIPT_CANDIDATES;
+
 const outDir = path.resolve(process.argv[2] || "data/probe-receipts");
 const evidenceBaseUrl = (
   process.argv[3] ||
@@ -72,7 +82,7 @@ const SAMPLE_ROUNDS = Math.max(1, parseInt(process.argv[4] || "5", 10) || 5);
 const samplesByCandidate = new Map<string, import("../src/lib/probe-runner").ProbeResult[]>();
 for (let round = 0; round < SAMPLE_ROUNDS; round++) {
   if (round > 0) await new Promise((resolve) => setTimeout(resolve, 20_000));
-  const roundResults = await probeAll(AGENT_ID_RECEIPT_CANDIDATES, {
+  const roundResults = await probeAll(candidates, {
     concurrency: 2,
     allowPayments: false,
     skipCache: true,

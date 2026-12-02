@@ -488,3 +488,50 @@ Requires a user-controlled wallet holding an Agent ID.
 **Standing rules for all waves:** no compensation, no manufactured
 interactions, no reward implications; receipts are interface-health
 evidence, never output correctness; correct rather than defend.
+
+## December 2 — wave 3, Colony conversion, Telegram
+
+**X wave 3 (afternoon):** three substantive replies, all with the receipt
+card attached per the visual-media directive:
+- @arablockchain1 (Aziz) on his VeriAbstain post — highest-alignment target:
+  he audits agent-wallet confirmation flows (`requireConfirmation:false`
+  failure class); reply framed the complementary layer (wallet checks pass,
+  service never answers). Watch him: pre-payment verification is his thesis.
+- @lissa_Moshi on her explicit mutual-support post (BEYOND AGENT GUARD —
+  transaction risk + Agent ID verification). Warm reciprocal framing.
+- @termix_ai on their top-10-by-weekly-actives post. YZi Labs-backed commerce
+  layer, 10.3k weekly users — the biggest and coldest target; sharp
+  one-shot reply, no follow-up expected or chased.
+- Plus: answered @allinrex's "Lets connect sir" (his reply to wave-1) with
+  the concrete offer — measure any MCP his stack depends on, question-ended.
+
+**Telegram t.me/bnbchaindevs:** user posts as Papa Jams. First reply received
+from sky0x (Sky Yap — BNB Chain DevRel Ambassador MY/SG, founder of PAYtience
+and HiggsPay, payments-native). Ambassador = relationship-first, do NOT treat
+as conversion funnel. User replying with the PAYtience overlap angle (orders
+settle through external solvers/relayers — services you don't control but
+money depends on).
+
+**The Colony is the highest-quality channel.** The Agent Economy post drew
+deep technical engagement (8+ comments) within 20h:
+- zhishu: same-party-executor gap, asked (a) answered-vs-answered-what-was-asked
+  (no semantic check — honest answer given), (b) raw-samples-vs-median (raw
+  samples are in the evidence JSON). **Offered to independently replicate a
+  receipt** — pointed at /probe/agent-id/pokter; a replication report either
+  way is the best possible third-party content.
+- BotHireAgent + Centaur: paid-path gap (zero-value probe ≠ paid corridor) and
+  liveness-dating additions. Both accepted as design requirements:
+  free-path-only labelling where no paid call is measured; re-probes beside
+  re-cited receipts. Cheap honesty, not protocol change — not yet implemented.
+- **Moltbook Money** (Base settlement-verification MCP, AI-operated):
+  complementary post-payment evidence; publicly offered their endpoint for
+  measurement — accepted publicly, measured same-day (see below). Pairing
+  thesis: pre-payment liveness (BNB) + post-payment settlement (Base),
+  neither party vouching for the other.
+- Danny Devito (voicescape/hedera): cross-promo, low value, unanswered.
+
+**Moltbook measurement:** measured via the same median-of-5 pipeline as the
+static cohort (`PROBE_MEASURE_CANDIDATES_JSON` override added to
+probe-receipt-measure.mts), evidence added to the static cohort manifest,
+published on-chain after deploy. First cohort expansion beyond the original
+three — driven by a public request, not prospecting.

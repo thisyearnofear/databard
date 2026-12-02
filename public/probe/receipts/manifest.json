@@ -54,6 +54,21 @@
    "subjectUri": "probe:https:https://mcp.barker.money/barker_pool_detail",
    "kind": "deep-check",
    "note": "Paid correctness verification, not interface health: positive control cross-checked against DefiLlama ground truth (verdict: match), negative control honest. Not a candidate for the Agent ID registry demand/publish flow."
+  },
+  {
+   "service": "Moltbook MCP",
+   "evidenceFile": "public/probe/receipts/moltbook-mcp-8e3ac4c422.json",
+   "evidenceUri": "https://databard.persidian.com/probe/receipts/moltbook-mcp-8e3ac4c422.json",
+   "contentHash": "0x8e3ac4c422587e325f6443526feb9ba1fd98cc303a65ae3d042c7376d5f2c8f0",
+   "evidenceHash": "0x8b7b747463dc90d3477ce0fdd0f9aba7b97b09f9044a1d979abc61fcdd0fd880",
+   "subjectUri": "probe:mcp:https://moltbook-x402.autumn-salad-f46e.workers.dev/mcp",
+   "subjectHash": "0xe183ce7c973a01d224006eb6e8848eb6bfc92b83605a7a42434aa3ea73932df8",
+   "score": 77,
+   "status": 1,
+   "statusLabel": "healthy",
+   "checkedAt": 1796226415,
+   "httpStatus": 200,
+   "latencyMs": 270
   }
  ]
 }
