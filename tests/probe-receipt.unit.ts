@@ -3,10 +3,12 @@ import {
   canonicalEndpointUrl,
   canonicalSubjectUri,
   createProbeReceiptArtifact,
+  receiptReplicationCommand,
   receiptStatusFor,
   stableStringify,
   subjectHashFor,
   RECEIPT_STATUS_CODES,
+  PROBE_RECEIPT_METHODOLOGY_VERSION_BOUNDED,
 } from "../src/lib/probe-receipt";
 import type { ProbeResult } from "../src/lib/probe-runner";
 import { scoreProbe } from "../src/lib/probe-scorer";
@@ -86,6 +88,7 @@ function makeResult(overrides: Partial<ProbeResult["metrics"]> = {}): ProbeResul
     evidence.methodology.caveats.some((caveat) => caveat.includes("tools/list interface response only")),
     "tools/list-only caveat is explicit"
   );
+  assert(!("rawSnippet" in evidence.measurement), "new evidence drops the raw endpoint snippet");
 }
 
 // Errored and unreachable probes never become healthy receipts.
@@ -96,6 +99,49 @@ function makeResult(overrides: Partial<ProbeResult["metrics"]> = {}): ProbeResul
   const unreachable = makeResult({ reachable: false, hasError: true });
   const unreachableScore = scoreProbe(unreachable.metrics);
   assert(receiptStatusFor(unreachable, unreachableScore) === "unreachable", "unreachable probe unreachable");
+}
+
+// The public replication command is single-quoted, https-only, and bounded.
+{
+  const result = makeResult();
+  result.candidate.endpoint = "https://example.com/api/mcp?token=$HOME&set={a,b}&name=it's";
+  result.candidate.body = { jsonrpc: "2.0", id: "tools/list", method: "tools/list", params: { q: "it's $x & {y}" } };
+  const score = scoreProbe(result.metrics);
+  const evidence = buildProbeReceiptEvidence(result, score, { measuredAt: "2026-11-27T12:00:00.000Z" });
+  const command = receiptReplicationCommand(evidence);
+  assert(
+    command.startsWith("curl -q --globoff --proto '=https' --max-time 15"),
+    `replication command disables curlrc, globbing, non-https protocols and bounds time (got ${command})`
+  );
+  const canonicalEndpoint = canonicalEndpointUrl(result.candidate.endpoint);
+  assert(
+    command.includes(`--url '${canonicalEndpoint.replaceAll("'", "'\\''")}'`),
+    "endpoint is emitted as one single-quoted --url argument"
+  );
+  assert(command.includes("it'\\''s"), "embedded apostrophes use the '\\'' escape");
+  const expectedBody = JSON.stringify(result.candidate.body).replaceAll("'", "'\\''");
+  assert(
+    command.includes(`--data-raw '${expectedBody}'`),
+    "request body is emitted as one single-quoted --data-raw argument"
+  );
+  assert(!command.includes(" -d ") && !command.includes("--insecure"), "no loose flags in replication command");
+}
+
+// The bounded transport marks new evidence with its own version and runner.
+{
+  const result = makeResult();
+  const score = scoreProbe(result.metrics);
+  const evidence = buildProbeReceiptEvidence(result, score, {
+    measuredAt: "2026-11-27T12:00:00.000Z",
+    runner: "databard-receipt-transport",
+  });
+  assert(evidence.methodology.version === PROBE_RECEIPT_METHODOLOGY_VERSION_BOUNDED, "bounded runner marks methodology v3");
+  assert(evidence.methodology.runner === "databard-receipt-transport", "bounded runner recorded");
+  const command = receiptReplicationCommand(evidence);
+  assert(
+    command.includes("--http1.1") && command.includes("-H 'Accept-Encoding: identity'"),
+    "transport replication command pins HTTP/1.1 and identity encoding"
+  );
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

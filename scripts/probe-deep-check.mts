@@ -21,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { ProbeSpendBudget } from "../src/lib/probe-payment";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +41,7 @@ const ENDPOINT = "https://mcp.barker.money/barker_pool_detail";
 const POSITIVE_UID = "spark_susdc_arbitrum";
 const NEGATIVE_UID = "nonexistent_pool_deepcheck_control";
 const OUT_DIR = path.resolve(__dirname, "../public/probe/receipts");
+const paymentBudget = new ProbeSpendBudget(0.01);
 
 interface PaidCallResult {
   url: string;
@@ -74,12 +76,14 @@ async function paidCall(poolUid: string): Promise<PaidCallResult> {
     return result;
   }
   const { attemptX402Payment } = await import("../src/lib/probe-runner");
-  const paymentHeaders = await attemptX402Payment(challenge);
-  if (!paymentHeaders) {
+  const authorized = await attemptX402Payment(challenge, {
+    endpoint: url, budget: paymentBudget, maxPriceUsd: 0.005,
+  });
+  if (!authorized) {
     result.error = "could not sign payment (PROBE_PAYER_PK unset?)";
     return result;
   }
-  const paid = await fetch(url, { headers: paymentHeaders });
+  const paid = await fetch(url, { headers: authorized.headers, redirect: "error" });
   result.latencyMs = Date.now() - started;
   result.paidStatus = paid.status;
   const settleHeader = paid.headers.get("payment-response");

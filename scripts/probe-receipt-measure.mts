@@ -13,41 +13,26 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { probeAll, type ProbeCandidate } from "../src/lib/probe-runner";
+import type { ProbeResult } from "../src/lib/probe-runner";
+import { probeReceiptEndpoint, resolveReceiptTarget } from "../src/lib/probe-receipt-transport";
 import { scoreProbe } from "../src/lib/probe-scorer";
 import {
   buildProbeReceiptEvidence,
   createProbeReceiptArtifact,
 } from "../src/lib/probe-receipt";
 
-const MCP_TOOLS_LIST = {
-  jsonrpc: "2.0",
-  id: "databard-probe-tools-list",
-  method: "tools/list",
-  params: {},
-};
-
-export const AGENT_ID_RECEIPT_CANDIDATES: ProbeCandidate[] = [
+export const AGENT_ID_RECEIPT_CANDIDATES: { name: string; endpoint: string }[] = [
   {
     name: "Reckon MCP",
     endpoint: "https://reckon.markets/api/mcp",
-    method: "POST",
-    body: MCP_TOOLS_LIST,
-    knownPriceUsd: 0,
   },
   {
     name: "MintBeacon MCP",
     endpoint: "https://mintbeacon-mcp.wisp.uno/mcp",
-    method: "POST",
-    body: MCP_TOOLS_LIST,
-    knownPriceUsd: 0,
   },
   {
     name: "Pokter MCP",
     endpoint: "https://pokter.xyz/api/mcp",
-    method: "POST",
-    body: MCP_TOOLS_LIST,
-    knownPriceUsd: 0,
   },
 ];
 
@@ -56,14 +41,18 @@ function slugify(value: string): string {
 }
 
 // Optional JSON override measuring other endpoints through the identical pipeline,
-// e.g. PROBE_MEASURE_CANDIDATES_JSON='[{"name":"X MCP","endpoint":"https://x/mcp","method":"POST"}]'
-const candidates: ProbeCandidate[] = process.env.PROBE_MEASURE_CANDIDATES_JSON
-  ? JSON.parse(process.env.PROBE_MEASURE_CANDIDATES_JSON).map((c: ProbeCandidate) => ({
-      ...c,
-      body: c.body ?? MCP_TOOLS_LIST,
-      knownPriceUsd: c.knownPriceUsd ?? 0,
-    }))
-  : AGENT_ID_RECEIPT_CANDIDATES;
+// e.g. PROBE_MEASURE_CANDIDATES_JSON='[{"name":"X MCP","endpoint":"https://x/mcp"}]'
+const candidates: { name: string; endpoint: string }[] = (() => {
+  if (!process.env.PROBE_MEASURE_CANDIDATES_JSON) return AGENT_ID_RECEIPT_CANDIDATES;
+  const parsed: unknown = JSON.parse(process.env.PROBE_MEASURE_CANDIDATES_JSON);
+  if (!Array.isArray(parsed) || !parsed.length) throw new Error("Receipt measurement requires a nonempty candidate array");
+  return parsed.map((entry: unknown) => {
+    if (!entry || typeof entry !== "object" || !("name" in entry) || typeof entry.name !== "string" || !entry.name.trim() || !("endpoint" in entry) || typeof entry.endpoint !== "string") throw new Error("Receipt measurement candidate requires a name and endpoint");
+    return { name: entry.name, endpoint: entry.endpoint };
+  });
+})();
+
+const targets = await Promise.all(candidates.map(async ({ name, endpoint }) => ({ name, target: await resolveReceiptTarget(endpoint) })));
 
 const outDir = path.resolve(process.argv[2] || "data/probe-receipts");
 const evidenceBaseUrl = (
@@ -79,14 +68,15 @@ const SAMPLE_ROUNDS = Math.max(1, parseInt(process.argv[4] || "5", 10) || 5);
 
 // Round-robin sampling: one probe per candidate per round, so samples of the
 // same service are spread over minutes rather than burst back-to-back.
-const samplesByCandidate = new Map<string, import("../src/lib/probe-runner").ProbeResult[]>();
+const samplesByCandidate = new Map<string, ProbeResult[]>();
 for (let round = 0; round < SAMPLE_ROUNDS; round++) {
   if (round > 0) await new Promise((resolve) => setTimeout(resolve, 20_000));
-  const roundResults = await probeAll(candidates, {
-    concurrency: 2,
-    allowPayments: false,
-    skipCache: true,
-  });
+  const roundResults: ProbeResult[] = [];
+  for (let index = 0; index < targets.length; index += 2) {
+    roundResults.push(...await Promise.all(
+      targets.slice(index, index + 2).map(({ target, name }) => probeReceiptEndpoint(target, name, "databard-probe-tools-list")),
+    ));
+  }
   for (const r of roundResults) {
     const key = r.candidate.endpoint;
     if (!samplesByCandidate.has(key)) samplesByCandidate.set(key, []);
@@ -101,7 +91,7 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-const results: import("../src/lib/probe-runner").ProbeResult[] = [];
+const results: ProbeResult[] = [];
 const samplesByEndpoint = new Map<string, { latencyMs: number; statusCode: number | null; reachable: boolean; error?: string }[]>();
 for (const [endpoint, samples] of samplesByCandidate) {
   // Representative = the successful sample closest to the median latency, so
@@ -127,6 +117,7 @@ for (const result of results) {
   const evidence = buildProbeReceiptEvidence(result, score, {
     measuredAt,
     paymentsAllowed: false,
+    runner: "databard-receipt-transport",
     samples: samplesByEndpoint.get(result.candidate.endpoint),
   });
   // The filename is hash-bearing, but the hash is computed over the canonical

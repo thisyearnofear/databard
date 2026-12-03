@@ -6,6 +6,7 @@ import {
   validateAutomatableProbeSubject,
 } from "../src/lib/probe-request-loop";
 import { subjectHashFor } from "../src/lib/probe-receipt";
+import { readReceiptBody, resolveReceiptTarget } from "../src/lib/probe-receipt-transport";
 
 const subjectUri = "probe:mcp:https://example.ai/api/mcp";
 const subjectHash = subjectHashFor(subjectUri);
@@ -76,4 +77,70 @@ upsertProbeRequestRecord(state, {
 assert.equal(state.records[0].status, "queued", "a newer request re-queues a published subject");
 assert.match(state.records[0].statusReason || "", /newer request/);
 
-console.log("probe-request-loop: subject validation and lifecycle merge passed");
+// Receipt transport: DNS answers are validated, literals skip lookup, bodies are bounded.
+(async () => {
+  const resolverCalls: string[] = [];
+  const resolver = async (hostname: string) => {
+    resolverCalls.push(hostname);
+    return [{ address: "1.1.1.1", family: 4 }];
+  };
+
+  const target = await resolveReceiptTarget("https://example.ai/api/mcp", resolver);
+  assert.equal(target.address, "1.1.1.1");
+  assert.equal(target.family, 4);
+  assert.equal(target.url.hostname, "example.ai");
+  assert.equal(target.endpoint, "https://example.ai/api/mcp");
+  assert.deepEqual(resolverCalls, ["example.ai"]);
+
+  await assert.rejects(
+    resolveReceiptTarget("https://example.ai/api/mcp", async () => [
+      { address: "1.1.1.1", family: 4 },
+      { address: "10.0.0.5", family: 4 },
+    ]),
+    /public addresses/,
+    "mixed public/private answers reject",
+  );
+  await assert.rejects(
+    resolveReceiptTarget("https://example.ai/api/mcp", async () => []),
+    /did not resolve/,
+  );
+  await assert.rejects(
+    resolveReceiptTarget("https://internal.local/mcp", resolver),
+    /public hostname/,
+  );
+
+  const literalCalls: string[] = [];
+  const literalResolver = async (hostname: string) => {
+    literalCalls.push(hostname);
+    return [{ address: "1.1.1.1", family: 4 }];
+  };
+  await assert.rejects(
+    resolveReceiptTarget("https://[::ffff:8.8.8.8]/mcp", literalResolver),
+    /public addresses/,
+    "mapped IPv6 literal rejects",
+  );
+  await assert.rejects(
+    resolveReceiptTarget("https://[fe80::1]/mcp", literalResolver),
+    /public addresses/,
+    "link-local literal rejects",
+  );
+  assert.deepEqual(literalCalls, [], "lookup is never invoked for IP literals");
+
+  const encoded = Buffer.from("héllo wörld", "utf8");
+  async function* splitChunks() {
+    yield encoded.subarray(0, 3);
+    yield encoded.subarray(3, 5);
+    yield encoded.subarray(5);
+  }
+  assert.equal(await readReceiptBody(splitChunks()), "héllo wörld", "UTF-8 split across buffers decodes");
+
+  async function* oversize() {
+    for (let index = 0; index < 3; index += 1) yield Buffer.alloc(128 * 1024, 0x61);
+  }
+  await assert.rejects(readReceiptBody(oversize()), /body limit/, "oversize body rejects");
+
+  console.log("probe-request-loop: subject validation and lifecycle merge passed");
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

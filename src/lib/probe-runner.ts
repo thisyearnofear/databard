@@ -13,6 +13,17 @@
 
 import type { ProbeMetrics } from "./probe-scorer";
 import { checkLigisCredentials } from "./ligis-client";
+import { ProbeTransportError, resolveProbeTarget, requestProbeTarget } from "./probe-transport";
+import {
+  authorizeProbePayment,
+  MAX_OUTBOUND_SPEND_USD,
+  ProbeSpendBudget,
+  PROBE_PAYMENT_NETWORK,
+  type AuthorizedProbePayment,
+  type ProbePaymentOptions,
+} from "./probe-payment";
+
+export { MAX_OUTBOUND_SPEND_USD } from "./probe-payment";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -35,8 +46,6 @@ export interface ProbeCandidate {
   agentAddress?: string;
   /** True for DataBard's own listing: probed as a reference but never ranked. */
   reference?: boolean;
-  /** False for exact-endpoint evidence passes: treat redirects as the response instead of following them. */
-  allowRedirects?: boolean;
 }
 
 export interface ProbePayment {
@@ -46,8 +55,9 @@ export interface ProbePayment {
   paid: boolean;
   /** On-chain settlement tx hash from the PAYMENT-RESPONSE header, when present */
   settlementTx?: string;
-  /** USD amount paid (from the challenge or the known price) */
+  /** Challenge amount associated with a successful signed retry; not independent settlement proof. */
   amountUsd?: number;
+  authorizedUsd?: number;
   /** Why a challenge could not be paid */
   error?: string;
 }
@@ -90,7 +100,6 @@ export type ProbeStageListener = (
 
 const PROBE_TIMEOUT_MS = 15_000;
 const MAX_BODY_SNIPPET = 2_000;
-export const MAX_OUTBOUND_SPEND_USD = 0.15;
 
 // ── Simple in-memory cache (1-hour TTL) ───────────────────────────────────
 
@@ -200,57 +209,32 @@ async function loadX402ClientModules(): Promise<X402ClientModules | null> {
 /**
  * Attempt to pay a 402 challenge using the OKX x402 client SDK.
  * Requires PROBE_PAYER_PK env var (private key holding USDT0 on X Layer).
- * Returns the payment headers to replay the request with (PAYMENT-SIGNATURE),
- * or null if payment isn't possible.
+ * Returns reserved payment headers and the challenge amount, or null if declined.
  */
 export async function attemptX402Payment(
   challengeHeader: string,
-  opts?: { tokenDomain?: { name: string; version: string } }
-): Promise<Record<string, string> | null> {
-  const pk = process.env.PROBE_PAYER_PK;
-  if (!pk) return null;
-
-  try {
+  options: ProbePaymentOptions,
+): Promise<AuthorizedProbePayment | null> {
+  return authorizeProbePayment(challengeHeader, options, async (challenge) => {
+    const pk = process.env.PROBE_PAYER_PK;
+    if (!pk) return null;
     const mods = await loadX402ClientModules();
     if (!mods) return null;
-
-    let header = challengeHeader;
-    if (opts?.tokenDomain) {
-      // Some services declare a wrong EIP-712 domain in accepts[].extra
-      // (e.g. name "USDT" when the token's domain is "USD₮0"/"1") — the
-      // signature can never verify, so payment is perpetually re-challenged.
-      // Signing against the token's real domain fixes those services.
-      try {
-        const decoded = JSON.parse(Buffer.from(header, "base64").toString("utf-8"));
-        for (const a of decoded.accepts ?? []) {
-          if (a?.network === "eip155:196") a.extra = { ...a.extra, ...opts.tokenDomain };
-        }
-        header = Buffer.from(JSON.stringify(decoded)).toString("base64");
-      } catch {
-        // malformed challenge — use it as-is
-      }
-    }
-
+    options.signal?.throwIfAborted();
     const rpcUrl = process.env.PROBE_RPC_URL || "https://xlayerrpc.okx.com";
     const account = mods.privateKeyToAccount(pk as `0x${string}`);
     const publicClient = mods.createPublicClient({ transport: mods.http(rpcUrl) });
     const signer = mods.toClientEvmSigner(account, publicClient);
-
     const core = new mods.x402Client();
     mods.registerExactEvmScheme(core, {
       signer,
+      networks: [PROBE_PAYMENT_NETWORK],
       schemeOptions: { rpcUrl },
     });
     const httpClient = new mods.x402HTTPClient(core);
-
-    const paymentRequired = httpClient.getPaymentRequiredResponse(
-      (name) => (name.toUpperCase() === "PAYMENT-REQUIRED" ? header : null)
-    );
-    const paymentPayload = await httpClient.createPaymentPayload(paymentRequired);
+    const paymentPayload = await httpClient.createPaymentPayload(challenge);
     return httpClient.encodePaymentSignatureHeader(paymentPayload);
-  } catch {
-    return null;
-  }
+  });
 }
 
 // ── Core probe logic ───────────────────────────────────────────────────────
@@ -261,7 +245,7 @@ export async function attemptX402Payment(
  */
 export async function probeEndpoint(
   candidate: ProbeCandidate,
-  spendRemaining: { value: number },
+  budget: ProbeSpendBudget,
   allowPayments = true,
   onStage?: ProbeStageListener,
   skipCache = false
@@ -284,140 +268,50 @@ export async function probeEndpoint(
 
   stage("checking");
 
-  // Reject non-public URLs before any network I/O (SSRF guard)
-  try {
-    assertPublicUrl(candidate.endpoint);
-  } catch (e) {
-    return {
-      candidate,
-      metrics: {
-        reachable: false,
-        statusCode: 0,
-        latencyMs: 0,
-        hasInputSchema: false,
-        hasExamples: false,
-        hasDescription: false,
-        toolCount: 0,
-        hasTimestamp: false,
-        timestampAgeMinutes: null,
-        priceUsd: candidate.knownPriceUsd ?? null,
-        responseFieldCount: 0,
-        isDemo: false,
-        hasError: true,
-      },
-      statusCode: 0,
-      error: e instanceof Error ? e.message : "Invalid endpoint",
-    };
-  }
-
-  // Skip paid calls if spend cap would be exceeded
-  const cost = candidate.knownPriceUsd ?? 0;
-  if (cost > 0 && cost > spendRemaining.value) {
-    return {
-      candidate,
-      metrics: {
-        reachable: false,
-        statusCode: 0,
-        latencyMs: 0,
-        hasInputSchema: false,
-        hasExamples: false,
-        hasDescription: false,
-        toolCount: 0,
-        hasTimestamp: false,
-        timestampAgeMinutes: null,
-        priceUsd: cost,
-        responseFieldCount: 0,
-        isDemo: false,
-        hasError: false,
-      },
-      statusCode: 0,
-      error: "Skipped: outbound spend cap reached",
-    };
-  }
-
-  const url = candidate.endpoint;
   const method = candidate.method ?? "POST";
+  const body = method === "POST" ? candidate.body ?? {} : undefined;
   const start = Date.now();
+  const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS);
+  const payment: ProbePayment = { challengeReceived: false, paid: false };
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
-
-    const fetchOpts: RequestInit = {
-      method,
-      signal: controller.signal,
-      redirect: candidate.allowRedirects === false ? "manual" : "follow",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-      },
-    };
-
-    if (method === "POST" && candidate.body) {
-      fetchOpts.body = JSON.stringify(candidate.body);
-    } else if (method === "POST") {
-      // Send minimal body for POST endpoints that expect one
-      fetchOpts.body = JSON.stringify({});
-    }
-
+    const target = await resolveProbeTarget(candidate.endpoint, undefined, signal);
     stage("calling");
-    let response = await fetch(url, fetchOpts);
-    clearTimeout(timeout);
-
-    // Handle 402: attempt x402 payment and retry
-    const payment: ProbePayment = { challengeReceived: false, paid: false };
-    if (response.status === 402) {
+    let response = await requestProbeTarget(target, { method, body, signal });
+    if (response.statusCode === 402) {
       payment.challengeReceived = true;
       stage("challenged");
-      const paymentRequired = response.headers.get("PAYMENT-REQUIRED") ||
-        response.headers.get("payment-required");
-
+      const paymentRequired = response.headers["payment-required"];
       if (!allowPayments) {
         payment.error = "Payments disabled for this run";
-      } else if (paymentRequired) {
-        const paymentHeaders = await attemptX402Payment(paymentRequired);
-        if (paymentHeaders) {
+      } else if (typeof paymentRequired === "string") {
+        const authorized = await attemptX402Payment(paymentRequired, {
+          endpoint: candidate.endpoint, budget, maxPriceUsd: candidate.knownPriceUsd, signal,
+        });
+        if (authorized) {
+          payment.authorizedUsd = authorized.amountUsd;
           stage("paying");
-          // Retry with payment (PAYMENT-SIGNATURE header from the SDK)
-          const retryOpts: RequestInit = {
-            ...fetchOpts,
-            headers: {
-              ...(fetchOpts.headers as Record<string, string>),
-              ...paymentHeaders,
-            },
-          };
-          const retryController = new AbortController();
-          const retryTimeout = setTimeout(
-            () => retryController.abort(),
-            PROBE_TIMEOUT_MS
-          );
-          retryOpts.signal = retryController.signal;
-          response = await fetch(url, retryOpts);
-          clearTimeout(retryTimeout);
-
-          if (response.status < 400) {
+          signal.throwIfAborted();
+          response = await requestProbeTarget(target, {
+            method, body, headers: authorized.headers, signal,
+          });
+          if (response.statusCode >= 200 && response.statusCode < 300) {
             payment.paid = true;
-            payment.amountUsd = candidate.knownPriceUsd ?? undefined;
-            const settleHeader =
-              response.headers.get("PAYMENT-RESPONSE") ||
-              response.headers.get("payment-response");
-            if (settleHeader) {
+            payment.amountUsd = authorized.amountUsd;
+            const settleHeader = response.headers["payment-response"];
+            if (typeof settleHeader === "string") {
               try {
-                const settle = JSON.parse(
-                  Buffer.from(settleHeader, "base64").toString("utf-8")
-                );
-                if (typeof settle?.transaction === "string") {
-                  payment.settlementTx = settle.transaction;
-                }
+                const settle = JSON.parse(Buffer.from(settleHeader, "base64").toString("utf8"));
+                if (typeof settle?.transaction === "string") payment.settlementTx = settle.transaction;
               } catch {
-                // settlement header not parseable — non-fatal
+                // A missing or malformed receipt does not release an already-signed payment reservation.
               }
             }
           } else {
-            payment.error = `Payment sent but endpoint returned ${response.status}`;
+            payment.error = `Payment sent but endpoint returned ${response.statusCode}; settlement uncertain`;
           }
         } else {
-          payment.error = "Unable to sign x402 payment (missing PROBE_PAYER_PK or SDK error)";
+          payment.error = "Payment declined: unsupported challenge, price or budget limit, or signing unavailable";
         }
       } else {
         payment.error = "402 without PAYMENT-REQUIRED header";
@@ -425,24 +319,16 @@ export async function probeEndpoint(
     }
 
     const latencyMs = Date.now() - start;
-    const statusCode = response.status;
-
+    const statusCode = response.statusCode;
+    const bodyText = response.bodyText;
     stage("measuring");
-
-    // Read body
-    let bodyText = "";
-    try {
-      bodyText = await response.text();
-    } catch {
-      // Stream read failed
-    }
-
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(bodyText);
     } catch {
       parsed = parseSseJsonRpc(bodyText);
     }
+    const redirect = statusCode >= 300 && statusCode < 400;
 
     // Extract metrics from the response
     const metrics = extractProbeMetrics({
@@ -451,7 +337,7 @@ export async function probeEndpoint(
       latencyMs,
       parsed,
       bodyText,
-      knownPriceUsd: candidate.knownPriceUsd ?? null,
+      knownPriceUsd: payment.amountUsd ?? candidate.knownPriceUsd ?? null,
     });
 
     // Optional Ligis credential enrichment
@@ -464,45 +350,38 @@ export async function probeEndpoint(
       }
     }
 
-    // Deduct from spend budget only when we actually paid
-    if (payment.paid) {
-      spendRemaining.value -= cost;
-    }
+    if (redirect) metrics.hasError = true;
 
     const result: ProbeResult = {
       candidate,
       metrics,
       rawSnippet: bodyText.slice(0, MAX_BODY_SNIPPET),
       statusCode,
+      ...(redirect ? { error: "Outbound probe redirects are not permitted" } : {}),
       ...(payment.challengeReceived || payment.paid ? { payment } : {}),
     };
     if (!skipCache) setCache(key, result);
     return result;
   } catch (err: unknown) {
     const latencyMs = Date.now() - start;
-    const errorMsg =
-      err instanceof Error ? err.message : "Unknown probe error";
-    const isTimeout = errorMsg.includes("abort") || errorMsg.includes("timeout");
+    const statusCode = err instanceof ProbeTransportError ? err.statusCode : 0;
+    const errorMsg = err instanceof Error ? err.message : "Unknown probe error";
+    const isTimeout = signal.aborted || errorMsg.includes("abort") || errorMsg.toLowerCase().includes("timeout");
+    if (payment.authorizedUsd !== undefined) {
+      payment.error = "Signed payment retry failed; settlement uncertain";
+    }
+    const metrics = extractProbeMetrics({
+      reachable: statusCode !== 0, statusCode, latencyMs, parsed: null, bodyText: "",
+      knownPriceUsd: payment.amountUsd ?? candidate.knownPriceUsd ?? null,
+    });
+    metrics.hasError = true;
 
     return {
       candidate,
-      metrics: {
-        reachable: false,
-        statusCode: 0,
-        latencyMs,
-        hasInputSchema: false,
-        hasExamples: false,
-        hasDescription: false,
-        toolCount: 0,
-        hasTimestamp: false,
-        timestampAgeMinutes: null,
-        priceUsd: candidate.knownPriceUsd ?? null,
-        responseFieldCount: 0,
-        isDemo: false,
-        hasError: true,
-      },
-      statusCode: 0,
+      metrics,
+      statusCode,
       error: isTimeout ? `Timeout after ${PROBE_TIMEOUT_MS}ms` : errorMsg,
+      ...(payment.challengeReceived ? { payment } : {}),
     };
   }
 }
@@ -526,13 +405,13 @@ export async function probeAll(
   const { concurrency = 4, allowPayments = true, onResult, onStage, skipCache = false } = opts;
   const results: ProbeResult[] = [];
   const queue = [...candidates];
-  const spendRemaining = { value: MAX_OUTBOUND_SPEND_USD };
+  const budget = new ProbeSpendBudget(MAX_OUTBOUND_SPEND_USD);
 
   async function worker() {
     while (queue.length > 0) {
       const candidate = queue.shift();
       if (!candidate) break;
-      const result = await probeEndpoint(candidate, spendRemaining, allowPayments, onStage, skipCache);
+      const result = await probeEndpoint(candidate, budget, allowPayments, onStage, skipCache);
       results.push(result);
       try {
         onResult?.(result);

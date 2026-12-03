@@ -8,8 +8,6 @@
  */
 import fsp from "node:fs/promises";
 import path from "node:path";
-import dns from "node:dns/promises";
-import { isIP } from "node:net";
 import {
   createPublicClient,
   createWalletClient,
@@ -24,7 +22,8 @@ import {
   buildProbeReceiptEvidence,
   createProbeReceiptArtifact,
 } from "./probe-receipt";
-import { probeEndpoint, type ProbeCandidate, type ProbeResult } from "./probe-runner";
+import type { ProbeResult } from "./probe-runner";
+import { probeReceiptEndpoint, resolveReceiptTarget } from "./probe-receipt-transport";
 import { scoreProbe } from "./probe-scorer";
 import {
   PROBE_REQUEST_LOOP_DEPLOYMENT_BLOCK,
@@ -43,12 +42,6 @@ import { agentIdReceiptSlug } from "./agent-id-receipts";
 
 const MAX_LOG_RANGE = 9500;
 const DEFAULT_RPC = "https://bsc-rpc.publicnode.com";
-const MCP_TOOLS_LIST = {
-  jsonrpc: "2.0",
-  id: "databard-probe-request-loop-tools-list",
-  method: "tools/list",
-  params: {},
-};
 
 type RpcLog = {
   blockNumber: `0x${string}`;
@@ -71,46 +64,6 @@ async function rpcCall<T>(rpcUrl: string, method: string, params: unknown[]): Pr
   const payload = await response.json() as { result?: T; error?: { message?: string } };
   if (payload.error) throw new Error(`BSC RPC ${method}: ${payload.error.message || "RPC error"}`);
   return payload.result as T;
-}
-
-function isPrivateOrReservedIp(address: string): boolean {
-  const version = isIP(address);
-  if (version === 4) {
-    const parts = address.split(".").map((part) => Number(part));
-    const [a, b] = parts;
-    return (
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      (a === 192 && b === 0 && parts[2] === 0)
-    );
-  }
-  if (version === 6) {
-    const normalized = address.toLowerCase();
-    if (normalized === "::1" || normalized === "::") return true;
-    if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
-    if (/^fe[89ab]/.test(normalized)) return true;
-    const mapped = normalized.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return isPrivateOrReservedIp(mapped[1]);
-  }
-  return false;
-}
-
-async function assertPublicDns(endpoint: string): Promise<void> {
-  const hostname = new URL(endpoint).hostname;
-  let addresses: { address: string }[];
-  try {
-    addresses = await dns.lookup(hostname, { all: true, verbatim: true });
-  } catch {
-    throw new Error("endpoint hostname does not resolve");
-  }
-  if (addresses.length === 0) throw new Error("endpoint hostname does not resolve");
-  if (addresses.some(({ address }) => isPrivateOrReservedIp(address))) {
-    throw new Error("endpoint resolves to a private or reserved address");
-  }
 }
 
 function topicAddress(topic: string): string {
@@ -192,23 +145,15 @@ async function measureMcpSubject(record: ProbeRequestLoopRecord, endpoint: strin
   evidenceFile: string;
   artifact: ReturnType<typeof createProbeReceiptArtifact>;
 }> {
-  const url = new URL(endpoint);
+  const target = await resolveReceiptTarget(endpoint);
+  const { url } = target;
   const sampleCount = Math.max(1, Math.min(5, Number(process.env.PROBE_REQUEST_SAMPLE_COUNT) || 3));
   const sampleDelayMs = Math.max(0, Math.min(10_000, Number(process.env.PROBE_REQUEST_SAMPLE_DELAY_MS) || 2_000));
-  const candidate: ProbeCandidate = {
-    name: `Requested ${url.hostname}`,
-    endpoint,
-    method: "POST",
-    body: MCP_TOOLS_LIST,
-    knownPriceUsd: 0,
-    allowRedirects: false,
-  };
   const samples: ProbeResult[] = [];
-  const spendRemaining = { value: 0 };
 
   for (let index = 0; index < sampleCount; index += 1) {
     if (index > 0) await new Promise((resolve) => setTimeout(resolve, sampleDelayMs));
-    samples.push(await probeEndpoint(candidate, spendRemaining, false, undefined, true));
+    samples.push(await probeReceiptEndpoint(target, `Requested ${url.hostname}`, "databard-probe-request-loop-tools-list"));
   }
 
   const successful = samples.filter((sample) => sample.metrics.reachable);
@@ -223,6 +168,7 @@ async function measureMcpSubject(record: ProbeRequestLoopRecord, endpoint: strin
     measuredAt,
     paymentsAllowed: false,
     subjectUri: record.subjectUri,
+    runner: "databard-receipt-transport",
     samples: samples.map((sample) => ({
       latencyMs: sample.metrics.latencyMs,
       statusCode: sample.statusCode ?? null,
@@ -340,10 +286,11 @@ export async function processProbeRequestLoop(opts: { maxSubjects?: number } = {
       const record = nextProcessableRecord(state);
       if (record) {
         record.attempts += 1;
+        let failureReason = "Receipt endpoint could not be validated or measured";
         try {
           const parsed = validateAutomatableProbeSubject(record.subjectUri, record.subjectHash);
-          await assertPublicDns(parsed.endpoint);
           const measured = await measureMcpSubject(record, parsed.endpoint);
+          failureReason = "Receipt could not be published";
           const publishTx = await publishArtifact(measured.artifact);
           record.status = "published";
           record.endpoint = parsed.endpoint;
@@ -356,9 +303,9 @@ export async function processProbeRequestLoop(opts: { maxSubjects?: number } = {
           record.receiptSlug = `${agentIdReceiptSlug(measured.artifact.evidence.subject.name)}-${measured.artifact.contentHash.slice(2, 8)}`;
           delete record.statusReason;
           record.updatedAt = new Date().toISOString();
-        } catch (error) {
+        } catch {
           record.status = "failed";
-          record.statusReason = error instanceof Error ? error.message.split("\n")[0] : "measurement or publication failed";
+          record.statusReason = failureReason;
           record.updatedAt = new Date().toISOString();
         }
         await saveProbeRequestLoopState(state);

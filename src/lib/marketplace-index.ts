@@ -20,6 +20,7 @@ import path from "path";
 import { getDataPath } from "./data-dir";
 import { serial } from "./serial-queue";
 import { assertPublicUrl, attemptX402Payment } from "./probe-runner";
+import { MAX_OUTBOUND_SPEND_USD, ProbeSpendBudget } from "./probe-payment";
 import { attestVerdict } from "./probe-attestation";
 import { diffForChain, chunkBatches, indexHashOf, publishIndexRun } from "./probe-registry";
 import {
@@ -1019,10 +1020,6 @@ export function declaredDomainMismatch(
   return null;
 }
 
-function challengeDeclaresWrongDomain(challengeHeader: string): boolean {
-  return declaredDomainMismatch(challengeHeader) !== null;
-}
-
 async function paidVerify(
   probe: ValidCallProbe,
   check: ListingCheck,
@@ -1040,24 +1037,19 @@ async function paidVerify(
     record.outcome = "not_settled";
     return { record, bodyJson: null, substantive: false };
   }
-  const paymentHeaders = await attemptX402Payment(challengeHeader);
-  if (!paymentHeaders) {
-    record.error = "Could not sign payment (PROBE_PAYER_PK unset or SDK error)";
+  const authorized = await attemptX402Payment(challengeHeader, {
+    endpoint: probe.request.url,
+    budget: new ProbeSpendBudget(Math.min(service.feeUsd, MAX_OUTBOUND_SPEND_USD)),
+    maxPriceUsd: service.feeUsd,
+  });
+  if (!authorized) {
+    record.error = "Payment declined: unsupported challenge, price or budget limit, or signing unavailable";
     record.outcome = "not_settled";
     return { record, bodyJson: null, substantive: false };
   }
+  record.amountUsd = authorized.amountUsd;
   try {
-    let replay = await sendPaidRequest(probe, paymentHeaders);
-    // A fresh 402 after a correctly-signed payment is often a service-side
-    // domain misconfiguration — retry once against the token's real EIP-712
-    // domain. A rejected signature never settles, so the retry is free.
-    if (replay.status === 402 && challengeDeclaresWrongDomain(challengeHeader)) {
-      const fixed = await attemptX402Payment(challengeHeader, { tokenDomain: USDT0_DOMAIN });
-      if (fixed) {
-        const retry = await sendPaidRequest(probe, fixed);
-        if (retry.status !== 402) replay = retry;
-      }
-    }
+    const replay = await sendPaidRequest(probe, authorized.headers);
     const { status, snippet, settleHeader } = replay;
     record.status = status;
     record.responseSnippet = snippet.slice(0, 500);

@@ -16,9 +16,11 @@ import type { ProbeScore } from "./probe-scorer";
 export const PROBE_RECEIPT_SCHEMA = "databard.probe-receipt.v1";
 export const PROBE_RECEIPT_METHODOLOGY_VERSION = "2026-11-27.single-shot.v1";
 export const PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI = "2026-11-29.multi-sample.v2";
+export const PROBE_RECEIPT_METHODOLOGY_VERSION_BOUNDED = "2026-12-02.bounded-tools-list.v3";
 export type ProbeReceiptMethodologyVersion =
   | typeof PROBE_RECEIPT_METHODOLOGY_VERSION
-  | typeof PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI;
+  | typeof PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI
+  | typeof PROBE_RECEIPT_METHODOLOGY_VERSION_BOUNDED;
 
 export const RECEIPT_STATUS_CODES = {
   healthy: 1,
@@ -64,7 +66,7 @@ export interface ProbeReceiptEvidence {
   };
   methodology: {
     version: ProbeReceiptMethodologyVersion;
-    runner: "databard-probe-runner";
+    runner: "databard-probe-runner" | "databard-receipt-transport";
     scorer: "databard-probe-scorer";
     paymentsAllowed: boolean;
     probeRequest: {
@@ -178,6 +180,7 @@ export function buildProbeReceiptEvidence(
         representative result passed as `result` should be the median-latency
         sample so metrics stay coherent. */
     samples?: ReceiptSample[];
+    runner?: ProbeReceiptEvidence["methodology"]["runner"];
   } = {},
 ): ProbeReceiptEvidence {
   const protocol = inferProbeProtocol(result);
@@ -214,7 +217,6 @@ export function buildProbeReceiptEvidence(
           }
         : {}),
       ...(result.error ? { error: result.error } : {}),
-      ...(result.rawSnippet ? { rawSnippet: result.rawSnippet } : {}),
       ...(result.payment ? { payment: result.payment } : {}),
     },
     metrics: result.metrics,
@@ -242,8 +244,10 @@ export function buildProbeReceiptEvidence(
       })(),
     },
     methodology: {
-      version: opts.samples && opts.samples.length > 1 ? PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI : PROBE_RECEIPT_METHODOLOGY_VERSION,
-      runner: "databard-probe-runner",
+      version: opts.runner === "databard-receipt-transport"
+        ? PROBE_RECEIPT_METHODOLOGY_VERSION_BOUNDED
+        : (opts.samples && opts.samples.length > 1 ? PROBE_RECEIPT_METHODOLOGY_VERSION_MULTI : PROBE_RECEIPT_METHODOLOGY_VERSION),
+      runner: opts.runner ?? "databard-probe-runner",
       scorer: "databard-probe-scorer",
       paymentsAllowed: opts.paymentsAllowed ?? false,
       probeRequest: {
@@ -255,13 +259,35 @@ export function buildProbeReceiptEvidence(
           ? `Median of ${opts.samples.length} samples; still a short-window measurement, not an uptime guarantee.`
           : "Single-shot measurement, not an uptime guarantee.",
         ...(interfaceListOnly
-          ? ["MCP evidence is based on the tools/list interface response only; it does not invoke tools or verify tool-output correctness."]
+          ? [
+              "MCP evidence is based on the tools/list interface response only; it does not invoke tools or verify tool-output correctness.",
+              "New receipts retain structured measurements, not endpoint response text.",
+            ]
           : []),
         "Credential checks are neutral unless a service-specific verifier was configured.",
         "Receipts measure the endpoint named in the subject URI only; they do not audit contracts, operators, or financial claims.",
       ],
     },
   };
+}
+
+function shellArg(value: string): string {
+  return "'" + value.replaceAll("'", "'\\''") + "'";
+}
+
+export function receiptReplicationCommand(evidence: ProbeReceiptEvidence): string {
+  const { method, body } = evidence.methodology.probeRequest;
+  const args = [
+    "curl", "-q", "--globoff", "--proto '=https'", "--max-time 15", "-sS -o /dev/null",
+    "-w '%{http_code} %{time_total}s'", `-X ${shellArg(method)}`,
+    "-H 'Content-Type: application/json'", "-H 'Accept: application/json, text/event-stream'",
+    `--url ${shellArg(evidence.subject.endpoint)}`,
+  ];
+  if (evidence.methodology.runner === "databard-receipt-transport") {
+    args.push("--http1.1", "-H 'Accept-Encoding: identity'");
+  }
+  if (method === "POST") args.push(`--data-raw ${shellArg(JSON.stringify(body ?? {}))}`);
+  return args.join(" ");
 }
 
 /** Canonicalise evidence and derive exactly what publishReceipt expects. */

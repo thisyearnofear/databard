@@ -1,4 +1,5 @@
-import { extractProbeMetrics, parseSseJsonRpc } from "../src/lib/probe-runner";
+import { extractProbeMetrics, parseSseJsonRpc, probeEndpoint, probeAll, type ProbeStage } from "../src/lib/probe-runner";
+import { ProbeSpendBudget } from "../src/lib/probe-payment";
 
 let passed = 0;
 let failed = 0;
@@ -73,5 +74,36 @@ const baseInput = {
   assert(metrics.hasInputSchema, "direct tools inputSchema detected");
 }
 
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exit(1);
+async function checkRunnerBoundary() {
+  const endpoints = [
+    "http://example.test/service", "https://127.0.0.1/", "https://169.254.169.254/",
+    "https://[::ffff:8.8.8.8]/", "https://user:pass@example.test/", "https://example.test:8443/",
+  ];
+  for (const allowPayments of [false, true]) {
+    for (const endpoint of endpoints) {
+      const budget = new ProbeSpendBudget();
+      const stages: ProbeStage[] = [];
+      const result = await probeEndpoint({ name: "boundary", endpoint }, budget, allowPayments,
+        (_endpoint, stage) => stages.push(stage), true);
+      assert(!result.metrics.reachable && result.metrics.hasError, `runner rejects ${endpoint}`);
+      assert(result.statusCode === 0 && typeof result.error === "string", "runner returns a local boundary failure");
+      assert(stages.join(",") === "checking", "runner rejects before calling or paying");
+      assert(result.payment === undefined, "no payment can be exposed for a rejected endpoint");
+      assert(budget.remainingAtomic === BigInt(150000), "rejected targets consume no authorization budget");
+    }
+  }
+  const completed: string[] = [];
+  const results = await probeAll(endpoints.map((endpoint) => ({ name: "boundary", endpoint })), {
+    concurrency: 4, skipCache: true, onResult: (result) => completed.push(result.candidate.endpoint),
+  });
+  assert(results.length === endpoints.length && completed.length === endpoints.length, "parallel workers complete each rejected candidate");
+  assert(results.every((result, index) => result.candidate.endpoint === endpoints[index]), "parallel results preserve input order");
+}
+
+checkRunnerBoundary().then(() => {
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

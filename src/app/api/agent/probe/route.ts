@@ -72,7 +72,7 @@ async function probeHandler(req: NextRequest): Promise<NextResponse> {
       name: r.candidate.name,
       endpoint: r.candidate.endpoint,
       agentId: r.candidate.agentId,
-      knownPriceUsd: r.candidate.knownPriceUsd ?? null,
+      knownPriceUsd: r.payment?.amountUsd ?? r.candidate.knownPriceUsd ?? null,
       score: scoreProbe(r.metrics),
       reachable: r.metrics.reachable,
       error: r.error,
@@ -93,8 +93,12 @@ async function probeHandler(req: NextRequest): Promise<NextResponse> {
     const unreachableCount = scored.filter((s) => !s.reachable).length;
     const paidCount = scored.filter((s) => s.payment?.paid).length;
     const cachedCount = scored.filter((s) => s.fromCache).length;
-    const outboundSpend = scored.reduce(
-      (sum, s) => sum + (s.payment?.paid ? (s.knownPriceUsd ?? 0) : 0),
+    const outboundSpend = all.reduce(
+      (sum, s) => sum + (!s.fromCache && s.payment?.paid ? (s.payment.amountUsd ?? 0) : 0),
+      0
+    );
+    const outboundAuthorized = all.reduce(
+      (sum, s) => sum + (!s.fromCache ? (s.payment?.authorizedUsd ?? 0) : 0),
       0
     );
     const summary =
@@ -118,15 +122,11 @@ async function probeHandler(req: NextRequest): Promise<NextResponse> {
       );
     }
     const paidButFailed = scored.filter(
-      (s) =>
-        s.payment?.challengeReceived &&
-        !s.payment.paid &&
-        typeof s.payment.error === "string" &&
-        s.payment.error.includes("Payment sent")
+      (s) => s.payment?.authorizedUsd !== undefined && !s.payment.paid
     );
     if (paidButFailed.length > 0) {
       keyFindings.push(
-        `Took payment then re-challenged (treat as unreliable): ${paidButFailed.map((s) => s.name).join(", ")}`
+        `Payment authorized but delivery and settlement unconfirmed: ${paidButFailed.map((s) => s.name).join(", ")}`
       );
     }
     const cheapestReachablePaid = scored
@@ -190,7 +190,10 @@ async function probeHandler(req: NextRequest): Promise<NextResponse> {
       nextStep,
       cost: {
         priceUsd: PROBE_PRICE,
-        outboundSpentUsd: Number(outboundSpend.toFixed(4)),
+        outboundSpentUsd: Number(outboundSpend.toFixed(6)),
+        outboundAuthorizedUsd: Number(outboundAuthorized.toFixed(6)),
+        // An HTTP success or remote receipt is not independent settlement verification.
+        outboundSettlementUncertain: all.some((s) => !s.fromCache && s.payment?.authorizedUsd !== undefined),
         outboundCapUsd: MAX_OUTBOUND_SPEND_USD,
         cachedCount,
         paidCount,

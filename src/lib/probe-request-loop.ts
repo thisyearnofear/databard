@@ -1,6 +1,6 @@
 import { subjectHashFor } from "./probe-receipt";
 
-export const PROBE_REQUEST_LOOP_DEPLOYMENT_BLOCK = 136803705;
+export const PROBE_REQUEST_LOOP_DEPLOYMENT_BLOCK = 136797646;
 export const PROBE_REQUEST_LOOP_VERSION = 1;
 
 export type ProbeRequestLoopStatus = "queued" | "published" | "rejected" | "failed";

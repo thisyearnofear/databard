@@ -6,11 +6,11 @@
  *
  * Usage:
  *   tsx scripts/count-probe-requests.mts
- *   BSC_RPC_URL=https://bsc-rpc.publicnode.com tsx scripts/count-probe-requests.mts --from-block 136803705
+ *   BSC_RPC_URL=https://bsc-rpc.publicnode.com tsx scripts/count-probe-requests.mts --from-block 136797646
  */
 
 const REGISTRY = "0x32cd41A9F61615d60d8c71a9b6F1a27e5fA7c314";
-const DEPLOYMENT_BLOCK = 136803705;
+const DEPLOYMENT_BLOCK = 136797646;
 const PROBE_REQUESTED_EVENT =
   "0xb48d18a26b3a8bba853f13c4f32f30cc60081c80b1125e4efbc815f6af997222";
 const HAS_AGENT_ID_SELECTOR = "0x4eab3ef2";
