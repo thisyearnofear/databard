@@ -14,12 +14,13 @@ import { randomBytes } from "crypto";
 import { store } from "@/lib/store";
 import { editionPricePusd } from "@/lib/pusd";
 import {
-  loadEarnEdition,
+  computeEarnEdition,
   loadEarnListings,
   sponsorFocus,
   type EarnEdition,
   type EarnListing,
 } from "@/lib/superteam-earn";
+import { hashEvidence } from "@/lib/evidence-receipt";
 
 const INTENT_PREFIX = "edition:intent:";
 const INTENT_TTL_SECONDS = 86400 * 7;
@@ -50,6 +51,65 @@ export interface PublishedEdition {
   publishedAt: string;
   /** The pinned computation — the published page renders this, not live data. */
   edition: EarnEdition;
+  /** Content hash of the retained exact Earn input preimage, when persistence succeeded. */
+  evidenceSnapshotHash?: string;
+}
+
+export interface EarnInputSnapshot {
+  format: "databard.earn-input-snapshot";
+  version: 1;
+  listingsHash: string;
+  observedAt: string;
+  source: "live" | "snapshot";
+  retainedAt: string;
+  listings: EarnListing[];
+}
+
+function snapshotKey(listingsHash: string): string {
+  return `edition:evidence:earn-listings:${listingsHash}`;
+}
+
+/**
+ * Retain the exact input preimage content-addressed by the receipt hash.
+ * Persistence is confirmed by read-back; callers continue publication even
+ * when this returns null because a paid edition must not be stranded by an
+ * evidence-retention failure.
+ */
+export function retainEarnInputSnapshot(
+  edition: EarnEdition,
+  listings: EarnListing[],
+): string | null {
+  const evidence = edition.receipt.payload.evidence as { listingsHash?: unknown; observedAt?: unknown } | undefined;
+  if (typeof evidence?.listingsHash !== "string" || typeof evidence.observedAt !== "string") return null;
+  const normalised = JSON.parse(JSON.stringify(listings)) as EarnListing[];
+  if (hashEvidence(normalised) !== evidence.listingsHash) return null;
+  const snapshot: EarnInputSnapshot = {
+    format: "databard.earn-input-snapshot",
+    version: 1,
+    listingsHash: evidence.listingsHash,
+    observedAt: evidence.observedAt,
+    source: edition.source,
+    retainedAt: new Date().toISOString(),
+    listings: normalised,
+  };
+  store.set(snapshotKey(evidence.listingsHash), snapshot, PUB_TTL_SECONDS);
+  const readBack = store.get<EarnInputSnapshot>(snapshotKey(evidence.listingsHash));
+  if (!readBack || !Array.isArray(readBack.listings)) return null;
+  try {
+    return hashEvidence(JSON.parse(JSON.stringify(readBack.listings))) === evidence.listingsHash
+      ? evidence.listingsHash
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getEarnInputSnapshot(listingsHash: string): EarnInputSnapshot | null {
+  if (!/^[a-f0-9]{64}$/.test(listingsHash)) return null;
+  const snapshot = store.get<EarnInputSnapshot>(snapshotKey(listingsHash));
+  if (!snapshot || snapshot.format !== "databard.earn-input-snapshot" || snapshot.version !== 1) return null;
+  if (!Array.isArray(snapshot.listings) || snapshot.listingsHash !== listingsHash) return null;
+  return snapshot;
 }
 
 export function slugifySponsor(name: string): string {
@@ -136,6 +196,22 @@ export function listPublished(): PublishedEdition[] {
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
+/** Resolve a user-supplied payload/result/input hash to a pinned edition when possible. */
+export function findPublishedByEvidenceHash(hash: string): PublishedEdition | null {
+  if (!/^[a-f0-9]{64}$/i.test(hash)) return null;
+  const wanted = hash.toLowerCase();
+  return listPublished().find((published) => {
+    const receipt = published.edition.receipt;
+    const evidence = receipt.payload.evidence as { listingsHash?: unknown } | undefined;
+    return [
+      receipt.payloadHash,
+      receipt.payload.resultHash,
+      published.evidenceSnapshotHash,
+      typeof evidence?.listingsHash === "string" ? evidence.listingsHash : undefined,
+    ].some((candidate) => typeof candidate === "string" && candidate.toLowerCase() === wanted);
+  }) ?? null;
+}
+
 /**
  * Pin the computation and publish. Computes a fresh edition at publish time so
  * the page, receipt, and share copy all describe one consistent snapshot —
@@ -148,9 +224,21 @@ export async function publishEdition(
 ): Promise<PublishedEdition> {
   const existing = publishedForSponsor(intent.sponsor);
   if (existing) return existing;
-  const edition =
-    opts.edition ??
-    (await loadEarnEdition(new Date(), sponsorFocus(intent.sponsor, `/earn/${intent.slug}`)));
+  let edition = opts.edition ?? null;
+  let inputListings: EarnListing[] | null = null;
+  if (!edition) {
+    // Load once and compute from that exact array. The same object becomes the
+    // receipt's input hash and the retained preimage — no second upstream fetch.
+    const requestedAt = new Date().toISOString();
+    const loaded = await loadEarnListings(new Date(requestedAt));
+    inputListings = loaded.listings;
+    edition = computeEarnEdition(loaded.listings, new Date(loaded.observedAt), {
+      source: loaded.source,
+      observedAt: loaded.observedAt,
+      requestedAt,
+      focus: sponsorFocus(intent.sponsor, `/earn/${intent.slug}`),
+    });
+  }
   const published: PublishedEdition = {
     slug: intent.slug,
     sponsor: intent.sponsor,
@@ -160,6 +248,10 @@ export async function publishEdition(
     publishedAt: new Date().toISOString(),
     edition,
   };
+  if (inputListings) {
+    const retained = retainEarnInputSnapshot(edition, inputListings);
+    if (retained) published.evidenceSnapshotHash = retained;
+  }
   if (payment.details) published.payment = payment.details;
   store.set(`${PUB_PREFIX}${intent.slug}`, published, PUB_TTL_SECONDS);
   store.set(`${SPONSOR_PREFIX}${intent.sponsor.toLowerCase()}`, intent.slug, PUB_TTL_SECONDS);

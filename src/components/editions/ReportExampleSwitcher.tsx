@@ -6,6 +6,7 @@ import { DitherAvatar } from "@/components/dither-kit";
 import { track } from "@/lib/track";
 import type { ReportExampleData } from "@/lib/report-examples";
 import { ReportLink } from "./ReportLink";
+import { HomeDoorLink } from "./HomeDoorLink";
 import { DitherDissolve } from "./DitherDissolve";
 
 export function ReportExampleSwitcher({ examples }: { examples: ReportExampleData[] }) {
@@ -93,6 +94,21 @@ export function ReportExampleSwitcher({ examples }: { examples: ReportExampleDat
           </dl>
           <p className="mt-3 max-w-[64ch] text-xs leading-relaxed text-[var(--paper-muted)]">{example.evidenceNote}</p>
         </div>
+      </div>
+
+      {/* Compact integrity marker — the artifact is checkable, not just illustrative. */}
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--paper-line)] pt-4 text-xs">
+        <span className="font-mono uppercase tracking-[0.16em] text-[var(--paper-muted)]">Integrity receipt</span>
+        <span className="font-mono text-[var(--paper-ink)]" title={example.receiptHash}>
+          {example.receiptHash.slice(0, 10)}…{example.receiptHash.slice(-8)}
+        </span>
+        <HomeDoorLink
+          href={`/verify?report=${encodeURIComponent(example.href)}`}
+          door="verify"
+          className="inline-flex min-h-8 items-center font-medium text-[var(--paper-accent)] hover:underline"
+        >
+          Check evidence →
+        </HomeDoorLink>
       </div>
 
       {/* Index of organizations + report link */}

@@ -11,6 +11,7 @@ interface SponsorRow {
   listings: number;
   usdRewards: number;
   submissions: number;
+  strongestLabel: string;
 }
 
 interface SponsorSearchProps {
@@ -111,6 +112,7 @@ export function SponsorSearch({ sponsors, initialQuery = "" }: SponsorSearchProp
                 <DitherAvatar name={row.name} size={26} className="rounded-md shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{row.name}</p>
+                  <p className="mt-0.5 text-xs font-medium text-[var(--accent)]">{row.strongestLabel}</p>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {row.listings} listings · {row.submissions.toLocaleString("en-US")} submissions
                   </p>

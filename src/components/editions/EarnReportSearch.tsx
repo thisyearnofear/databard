@@ -22,7 +22,7 @@ export function EarnReportSearch() {
       />
       <button
         type="submit"
-        className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+        className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent)]/60 hover:text-[var(--accent-light)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
       >
         Search
       </button>

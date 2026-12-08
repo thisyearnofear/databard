@@ -121,6 +121,13 @@ Commissioned editions (PUSD paywall):
 - `edition_payment_recovery` — publish needed payment recovery (meta: slug, method, via=auto|manual, reason)
 - `edition_share_copy` — copied an edition share
 
+Public-accounting brand surfaces:
+- `verification_start` — submitted a verification input (meta: kind)
+- `verification_result` — verification completed (meta: kind, result)
+- `verification_copy_hash` — copied a receipt/hash from verification UI
+- `home_door_click` — selected reports/agents/connect doorway (meta: door)
+- `report_integrity_open` — opened integrity details on a report page
+
 ### Adding new events
 1. Add the event type to `EVENT_TYPES` in `src/lib/events.ts`
 2. Call `track("event_name", { meta_key: "value" })` at the right point in the UI

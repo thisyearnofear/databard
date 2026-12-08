@@ -9,9 +9,9 @@ import { PageViewTracker } from "@/components/editions/PageViewTracker";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Find your organization — DataBard reports",
+  title: "Public reports from the Earn economy — DataBard",
   description:
-    "Preview a report for any organization on Superteam Earn — listings, rewards, submissions and the chapter race — then publish a dated edition when it matters.",
+    "Dated, receipted public reports on Superteam Earn organizations — listings, rewards, submissions and the chapter race — with verification built in.",
 };
 
 interface SponsorRow {
@@ -19,10 +19,11 @@ interface SponsorRow {
   listings: number;
   usdRewards: number;
   submissions: number;
+  strongestLabel: string;
 }
 
 function summarize(listings: Awaited<ReturnType<typeof loadEarnListings>>["listings"]): SponsorRow[] {
-  const acc = new Map<string, SponsorRow>();
+  const acc = new Map<string, Omit<SponsorRow, "strongestLabel">>();
   for (const l of listings) {
     const name = l.sponsor?.name?.trim();
     if (!name) continue;
@@ -34,7 +35,25 @@ function summarize(listings: Awaited<ReturnType<typeof loadEarnListings>>["listi
     row.submissions += l._count?.Submission ?? 0;
     acc.set(name, row);
   }
-  return [...acc.values()].sort((a, b) => b.listings - a.listings || b.usdRewards - a.usdRewards);
+  const rows = [...acc.values()];
+  const rank = (key: "listings" | "usdRewards" | "submissions") => new Map(
+    [...rows].sort((a, b) => b[key] - a[key]).map((row, index) => [row.name, index + 1]),
+  );
+  const byListings = rank("listings");
+  const byRewards = rank("usdRewards");
+  const bySubmissions = rank("submissions");
+  return rows.map((row) => {
+    const candidates = [
+      { rank: byListings.get(row.name) ?? 0, label: "listings" },
+      { rank: byRewards.get(row.name) ?? 0, label: "reward volume" },
+      { rank: bySubmissions.get(row.name) ?? 0, label: "builder submissions" },
+    ].sort((a, b) => a.rank - b.rank);
+    const best = candidates[0];
+    return {
+      ...row,
+      strongestLabel: best.rank === 1 ? `Leads on ${best.label}` : `#${best.rank} by ${best.label}`,
+    };
+  }).sort((a, b) => b.listings - a.listings || b.usdRewards - a.usdRewards);
 }
 
 interface PageProps {
@@ -58,6 +77,14 @@ export default async function EarnIndexPage({ searchParams }: PageProps) {
     loadError = true;
   }
   const published = listPublished();
+  const totals = sponsors.reduce(
+    (acc, row) => ({
+      listings: acc.listings + row.listings,
+      usdRewards: acc.usdRewards + row.usdRewards,
+      submissions: acc.submissions + row.submissions,
+    }),
+    { listings: 0, usdRewards: 0, submissions: 0 },
+  );
 
   return (
     <main className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-10" id="main-content">
@@ -66,12 +93,32 @@ export default async function EarnIndexPage({ searchParams }: PageProps) {
         <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--accent)]">
           Public reports
         </p>
-        <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight mt-2">
-          Find your organization
+        <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight mt-2 text-balance">
+          Public reports, computed from the Earn economy
         </h1>
         <p className="text-sm text-[var(--text-muted)] mt-2 leading-relaxed">
-          Reports on Superteam Earn organizations, free to read — no wallet needed.
+          Dated, receipted reports on Superteam Earn organizations — free to read, no wallet needed.
         </p>
+        {!loadError && sponsors.length > 0 && (
+          <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--border)] sm:grid-cols-4" aria-label="Earn economy summary">
+            {[
+              ["Organizations", sponsors.length.toLocaleString("en-US")],
+              ["Listings", totals.listings.toLocaleString("en-US")],
+              ["Builder submissions", totals.submissions.toLocaleString("en-US")],
+              ["Observed", observedAt ? new Date(observedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—"],
+            ].map(([label, value]) => (
+              <div key={label} className="bg-[var(--surface)] px-3 py-3">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--text-muted)]">{label}</dt>
+                <dd className="mt-1 truncate font-display text-sm font-bold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {!loadError && sponsors.length > 0 && (
+          <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
+            Stablecoin-denominated rewards total ${totals.usdRewards.toLocaleString("en-US", { maximumFractionDigits: 0 })} across the observed directory.
+          </p>
+        )}
         <hr className="dither-rule mt-6" aria-hidden="true" />
 
         <section className="mt-8" aria-labelledby="picker-title">

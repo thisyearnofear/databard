@@ -12,6 +12,7 @@ export interface ReportExampleData {
   usdRewards: number;
   submissions: number;
   evidenceNote: string;
+  receiptHash: string;
 }
 
 export function buildReportExamples(loaded: EarnListingsSnapshot, requestedAt: string): ReportExampleData[] {
@@ -29,6 +30,7 @@ export function buildReportExamples(loaded: EarnListingsSnapshot, requestedAt: s
       listings: edition.focus.listings, usdRewards: edition.focus.usdRewards,
       submissions: edition.focus.submissions,
       evidenceNote: "Attributed by sponsor account. Reward totals include stablecoin-denominated listings only.",
+      receiptHash: edition.receipt.payloadHash,
     };
   });
 }

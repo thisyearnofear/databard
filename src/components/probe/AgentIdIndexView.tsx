@@ -54,10 +54,77 @@ export function AgentIdIndexView({
         Which Agent ID services answer before money moves?
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
-        {receipts.length} MCP interfaces measured with median-of-5 <code>tools/list</code> checks as of{" "}
-        {latestCheckedAt ? formatUtc(latestCheckedAt) : "the first validation run"}. Every hash-linked receipt
-        below is interface-health evidence — not a review, not an endorsement, and not proof of paid-output correctness.
+        {receipts.length} public MCP interfaces measured with median-of-5 <code>tools/list</code> checks.
+        Latest observation: {latestCheckedAt ? formatUtc(latestCheckedAt) : "the first validation run"}.
       </p>
+      <details className="mt-3 border border-[var(--border)] bg-[var(--surface)] px-4 py-2">
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">Scope and limits</summary>
+        <p className="pb-3 text-xs leading-relaxed text-[var(--text-muted)]">
+          Every hash-linked receipt below is interface-health evidence — not a review, not an endorsement,
+          and not proof of paid-output correctness. The checks do not invoke paid tools.
+        </p>
+      </details>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          [receipts.length, "measured services", "var(--text)"],
+          [healthy, "healthy interfaces", "var(--success)"],
+          [verified, "hash-verified receipts", "var(--accent)"],
+          [machineReadable, "machine-readable unmeasured", "var(--text-muted)"],
+        ].map(([value, label, color]) => (
+          <div key={label as string} className="border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
+            <div className="font-display text-3xl font-bold tabular-nums" style={{ color: color as string }}>
+              {value as number}
+            </div>
+            <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              {label as string}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <section className="mt-10" aria-labelledby="measured-receipts">
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="measured-receipts" className="flex items-center gap-2 text-sm font-semibold">
+            <PixelIcon name="chain" size={14} className="text-[var(--accent)]" />
+            Measured receipts
+          </h2>
+          <a href="/probe/receipts/manifest.json" className="font-mono text-[11px] text-[var(--accent)] hover:underline">
+            machine manifest →
+          </a>
+        </div>
+        <ol className="mt-4 flex flex-col gap-3">
+          {receipts.map((receipt) => (
+            <li key={receipt.slug} className="border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
+              <Link href={`/probe/agent-id/${receipt.slug}`} className="no-underline">
+                <div className="flex items-start gap-4">
+                  <span className={`w-12 shrink-0 font-display text-3xl font-bold tabular-nums ${scoreTextClass(receipt.score)}`}>
+                    {receipt.score}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold text-[var(--text)]">{receipt.service}</h3>
+                      <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] ${scoreTintClass(receipt.score)}`}>
+                        {receipt.statusLabel}
+                      </span>
+                      <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] ${receipt.hashVerified ? "border-[var(--success)]/50 text-[var(--success)]" : "border-[var(--danger)]/50 text-[var(--danger)]"}`}>
+                        {receipt.hashVerified ? "hash verified" : "hash mismatch"}
+                      </span>
+                    </div>
+                    <p className="mt-1 break-all font-mono text-xs text-[var(--text-muted)]">{receipt.evidence.subject.endpoint}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                      median {receipt.evidence.measurement.latencyMs}ms · {receipt.evidence.measurement.sampleCount ?? 1} samples ·{" "}
+                      {receipt.evidence.metrics.toolCount ?? "—"} tools · HTTP {receipt.evidence.measurement.statusCode} · checked{" "}
+                      {formatUtc(receipt.checkedAt)}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--text)]">{receipt.evidence.assessment.summary}</p>
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <section className="mt-6 border border-[var(--success)]/40 bg-[var(--success)]/10 px-5 py-4" aria-labelledby="registry-state">
         <h2 id="registry-state" className="flex items-center gap-2 text-sm font-semibold">
@@ -66,7 +133,7 @@ export function AgentIdIndexView({
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
           The BNB Chain <a href={PROBE_RECEIPT_REGISTRY_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">ProbeReceiptRegistry source is verified on BscScan</a>:
-          <code className="break-all"> {PROBE_RECEIPT_REGISTRY_ADDRESS}</code>. The measured receipts below are anchored by publisher transactions linked from each detail page. Nothing on this
+          <code className="break-all"> {PROBE_RECEIPT_REGISTRY_ADDRESS}</code>. The measured receipts on this page are anchored by publisher transactions linked from each detail page. Nothing on this
           page requires a wallet, approval, payment, or signature. Agent ID holders interact only if they independently
           choose to request a future measurement; the optional fast path uses injected-wallet confirmation with no QR or pairing login.
         </p>
@@ -135,67 +202,6 @@ export function AgentIdIndexView({
             ))}
           </ol>
         )}
-      </section>
-
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          [receipts.length, "measured services", "var(--text)"],
-          [healthy, "healthy interfaces", "var(--success)"],
-          [verified, "hash-verified receipts", "var(--accent)"],
-          [machineReadable, "machine-readable unmeasured", "var(--text-muted)"],
-        ].map(([value, label, color]) => (
-          <div key={label as string} className="border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
-            <div className="font-display text-3xl font-bold tabular-nums" style={{ color: color as string }}>
-              {value as number}
-            </div>
-            <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-              {label as string}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <section className="mt-10" aria-labelledby="measured-receipts">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="measured-receipts" className="flex items-center gap-2 text-sm font-semibold">
-            <PixelIcon name="chain" size={14} className="text-[var(--accent)]" />
-            Measured receipts
-          </h2>
-          <a href="/probe/receipts/manifest.json" className="font-mono text-[11px] text-[var(--accent)] hover:underline">
-            machine manifest →
-          </a>
-        </div>
-        <ol className="mt-4 flex flex-col gap-3">
-          {receipts.map((receipt) => (
-            <li key={receipt.slug} className="border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
-              <Link href={`/probe/agent-id/${receipt.slug}`} className="no-underline">
-                <div className="flex items-start gap-4">
-                  <span className={`w-12 shrink-0 font-display text-3xl font-bold tabular-nums ${scoreTextClass(receipt.score)}`}>
-                    {receipt.score}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-[var(--text)]">{receipt.service}</h3>
-                      <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] ${scoreTintClass(receipt.score)}`}>
-                        {receipt.statusLabel}
-                      </span>
-                      <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] ${receipt.hashVerified ? "border-[var(--success)]/50 text-[var(--success)]" : "border-[var(--danger)]/50 text-[var(--danger)]"}`}>
-                        {receipt.hashVerified ? "hash verified" : "hash mismatch"}
-                      </span>
-                    </div>
-                    <p className="mt-1 break-all font-mono text-xs text-[var(--text-muted)]">{receipt.evidence.subject.endpoint}</p>
-                    <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-                      median {receipt.evidence.measurement.latencyMs}ms · {receipt.evidence.measurement.sampleCount ?? 1} samples ·{" "}
-                      {receipt.evidence.metrics.toolCount ?? "—"} tools · HTTP {receipt.evidence.measurement.statusCode} · checked{" "}
-                      {formatUtc(receipt.checkedAt)}
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed text-[var(--text)]">{receipt.evidence.assessment.summary}</p>
-                  </div>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section className="mt-10" aria-labelledby="unmeasured-projects">

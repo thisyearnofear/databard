@@ -11,6 +11,7 @@ import { reportEvidence } from "../src/lib/report-evidence";
 import { computeEarnEdition, sponsorFocus, type EarnListing } from "../src/lib/superteam-earn";
 import { AgentIdIndexView } from "../src/components/probe/AgentIdIndexView";
 import { AgentIdReceiptDetailView } from "../src/components/probe/AgentIdReceiptDetailView";
+import { ReportIntegrityStrip } from "../src/components/editions/ReportIntegrityStrip";
 import { createProbeReceiptArtifact, type ProbeReceiptEvidence } from "../src/lib/probe-receipt";
 import type { AgentIdReceipt } from "../src/lib/agent-id-receipts";
 import pokterEvidenceJson from "../public/probe/receipts/pokter-mcp-d9d34398da.json";
@@ -20,8 +21,12 @@ it("renders a real initial report, native selectors and a matching report link",
     id: "jupiter", name: "Jupiter", href: "/earn/jupiter", observedAt: "2026-09-17T00:00:00Z",
     source: "snapshot", headline: "Fixture headline", summary: "Fixture summary",
     listings: 2, usdRewards: 50, submissions: 5, evidenceNote: "Fixture attribution",
+    receiptHash: "a".repeat(64),
   }]} />);
   assert.match(html, /Fixture headline/);
+  assert.match(html, /Integrity receipt/);
+  assert.match(html, /Check evidence/);
+  assert.match(html, /href="\/verify\?report=%2Fearn%2Fjupiter"/);
   assert.match(html, /href="\/earn\/jupiter"/);
   assert.match(html, /aria-pressed="true"/);
   assert.match(html, /aria-expanded="false"/);
@@ -69,6 +74,22 @@ it("evidence projection retains a focus outside the leaders without changing ran
   assert.equal(projected.listings, edition.focus.listings);
   assert.equal(projected.receipt, edition.receipt);
   assert.equal(JSON.stringify(edition), before);
+});
+
+it("report integrity strips lead with scope, receipt identity and a verification path", () => {
+  const listing: EarnListing = {
+    id: "integrity-fixture", title: "Fixture", slug: "fixture", rewardAmount: 50, token: "USDC",
+    deadline: "2026-06-01T00:00:00Z", type: "bounty", status: "CLOSED", isFeatured: false,
+    agentAccess: null, sponsor: { name: "Jupiter" }, _count: { Submission: 5 },
+  };
+  const edition = computeEarnEdition([listing], new Date("2026-09-17T00:00:00Z"), { focus: sponsorFocus("Jupiter", "/earn/jupiter") });
+  const html = renderToStaticMarkup(<ReportIntegrityStrip edition={edition} slug="jupiter" published={false} />);
+  assert.match(html, /Integrity evidence/);
+  assert.match(html, /Live preview/);
+  assert.match(html, /Copy receipt hash/);
+  assert.match(html, /Check evidence/);
+  assert.match(html, /\/verify\?report=%2Fearn%2Fjupiter/);
+  assert.match(html, /does not prove source truth, authenticate the issuer, or anchor/);
 });
 
 it("publication progress follows real states and never marks an uncertain payment published", () => {

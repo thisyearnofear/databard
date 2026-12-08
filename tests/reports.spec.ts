@@ -110,8 +110,8 @@ test.describe("preview and publish", () => {
   test("preview is readable without a wallet and honest about pricing", async ({ page }) => {
     await page.goto("/earn/jupiter", { waitUntil: "commit" });
     await expect(page.getByText(/Free to read/)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Publish a dated edition · \$\d+/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Publish a dated edition" })).toBeVisible();
+    await expect(page.getByText(/Preserve this edition · \$\d+/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Preserve this dated edition" })).toBeVisible();
     await expect(page.getByText(/Pay with SOL, USDC or PUSD; network fees are extra/)).toBeVisible();
     await expect(page.getByText(/not evidence of source accuracy/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue to payment" })).toBeVisible();

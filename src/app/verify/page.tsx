@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { MintRecord } from "@/lib/mint-stats";
-import { DitherButton, DitherGradient, PixelIcon } from "@/components/dither-kit";
+import { DitherGradient, PixelIcon } from "@/components/dither-kit";
 import { IntegrationCTA } from "@/components/IntegrationCTA";
 import { workspaceHref } from "@/lib/product/workspaces";
+import { classifyVerificationInput } from "@/lib/verify-input";
+import type { EvidenceVerificationResponse, VerificationCheck } from "@/lib/evidence-verification";
+import { track } from "@/lib/track";
 
 interface VerifyMemo {
   schemaName: string;
@@ -96,6 +99,73 @@ function MemoFacts({ memo, blockTime }: { memo: VerifyMemo; blockTime: number | 
   );
 }
 
+function EvidenceCheckRow({ check }: { check: VerificationCheck }) {
+  const tone = check.state === "pass"
+    ? "text-[var(--success)]"
+    : check.state === "fail"
+      ? "text-[var(--danger)]"
+      : "text-[var(--text-muted)]";
+  return (
+    <li className="flex gap-3 border-t border-[var(--border)] py-3 first:border-t-0 first:pt-0 last:pb-0">
+      <span aria-hidden="true" className={`mt-0.5 font-mono text-xs ${tone}`}>
+        {check.state === "pass" ? "✓" : check.state === "fail" ? "×" : "—"}
+      </span>
+      <div>
+        <p className="text-sm font-semibold">{check.label}</p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{check.detail}</p>
+      </div>
+    </li>
+  );
+}
+
+function EvidenceVerificationPanel({ result }: { result: EvidenceVerificationResponse }) {
+  const tone = result.status === "verified"
+    ? "border-[var(--success)]/40 bg-[var(--success)]/5 text-[var(--success)]"
+    : result.status === "integrity-only"
+      ? "border-[var(--warning)]/40 bg-[var(--warning)]/5 text-[var(--warning)]"
+      : "border-[var(--danger)]/40 bg-[var(--danger)]/5 text-[var(--danger)]";
+  const label = result.status === "verified"
+    ? "Verified within scope"
+    : result.status === "integrity-only"
+      ? "Integrity verified"
+      : result.status === "not-found"
+        ? "Report not found"
+        : result.status === "mismatch"
+          ? "Evidence mismatch"
+          : "Not verifiable";
+  return (
+    <section className="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6" aria-label="Evidence verification result">
+      <div className={`rounded-xl border px-4 py-3 ${tone}`}>
+        <p className="text-sm font-bold">{label}</p>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
+          {result.status === "verified"
+            ? "The available evidence checks passed. This does not prove source truth or authenticate an issuer."
+            : result.status === "integrity-only"
+              ? "The available integrity checks passed. Some independent evidence was unavailable — read the check rows before relying on the result."
+              : result.error || "The evidence could not be verified within the supported scope."}
+        </p>
+      </div>
+      {result.subject && (
+        <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
+          <div><span className="text-[var(--text-muted)]">Subject</span><p className="mt-1 font-semibold">{result.subject.label}</p></div>
+          <div><span className="text-[var(--text-muted)]">Observed</span><p className="mt-1 font-semibold">{result.subject.observedAt ? new Date(result.subject.observedAt).toLocaleString() : "—"}</p></div>
+          <div><span className="text-[var(--text-muted)]">Source</span><p className="mt-1 font-semibold">{result.subject.source ?? "—"}</p></div>
+        </div>
+      )}
+      {result.subject?.href && (
+        <Link href={result.subject.href} className="mt-4 inline-flex text-xs font-medium text-[var(--accent)] hover:underline">
+          Open the report →
+        </Link>
+      )}
+      {result.checks.length > 0 && (
+        <ul className="mt-5 border-t border-[var(--border)] pt-4">
+          {result.checks.map((check) => <EvidenceCheckRow key={check.id} check={check} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function VerifyPage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[var(--bg)]" />}>
@@ -106,30 +176,63 @@ export default function VerifyPage() {
 
 function VerifyPageInner() {
   const searchParams = useSearchParams();
-  const initialTx = searchParams.get("tx") ?? "";
-  const [tx, setTx] = useState(initialTx);
+  const initialInput = searchParams.get("tx") ?? searchParams.get("report") ?? "";
+  const [tx, setTx] = useState(initialInput);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerifyResponse | null>(null);
+  const [evidenceResult, setEvidenceResult] = useState<EvidenceVerificationResponse | null>(null);
 
-  const runVerify = useCallback(async (signature: string) => {
-    const trimmed = signature.trim();
+  const runVerify = useCallback(async (input: string) => {
+    const trimmed = input.trim();
     if (!trimmed) return;
+    const classified = classifyVerificationInput(trimmed);
+    track("verification_start", { kind: classified.kind });
     setLoading(true);
     setResult(null);
+    setEvidenceResult(null);
     try {
-      const res = await fetch(`/api/onchain/verify?tx=${encodeURIComponent(trimmed)}`);
-      const data: VerifyResponse = await res.json();
-      setResult(data);
+      if (classified.kind === "solana-transaction") {
+        const res = await fetch(`/api/onchain/verify?tx=${encodeURIComponent(classified.value)}`);
+        const data: VerifyResponse = await res.json();
+        setResult(data);
+        track("verification_result", { kind: classified.kind, result: data.ok ? "ok" : "error" });
+      } else {
+        const res = await fetch("/api/verify/evidence", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ input: trimmed }),
+        });
+        const data: EvidenceVerificationResponse = await res.json();
+        setEvidenceResult(data);
+        track("verification_result", { kind: classified.kind, result: data.status });
+      }
     } catch {
-      setResult({ ok: false, error: "Could not reach the verification endpoint. Try again." });
+      if (classified.kind === "solana-transaction") {
+        setResult({ ok: false, error: "Could not reach the verification endpoint. Try again." });
+      } else {
+        setEvidenceResult({
+          ok: false,
+          kind: classified.kind === "evidence-receipt-json"
+            ? "receipt-json"
+            : classified.kind === "evidence-hash"
+              ? "receipt-hash"
+              : classified.kind === "earn-report"
+                ? "earn-report"
+                : "unknown",
+          status: "unverifiable",
+          checks: [],
+          error: "Could not reach the evidence verification endpoint. Try again.",
+        });
+      }
+      track("verification_result", { kind: classified.kind, result: "error" });
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Auto-verify when arriving with ?tx=
+  // Auto-verify when arriving with ?tx= or ?report=
   useEffect(() => {
-    if (initialTx) runVerify(initialTx);
+    if (initialInput) runVerify(initialInput);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -146,10 +249,10 @@ function VerifyPageInner() {
           <Link href="/" className="text-[var(--text-muted)] text-sm no-underline">
             ← Back to DataBard
           </Link>
-          <h1 className="text-[28px] font-extrabold mt-4 mb-1">Check an anchored report</h1>
+          <h1 className="text-[28px] font-extrabold mt-4 mb-1">Check the evidence</h1>
           <p className="text-[var(--text-muted)] text-[15px]">
-            For reports explicitly anchored on-chain, compare the recorded hash with the available report.
-            An ordinary publication payment is not a report anchor. No wallet connection is needed to check.
+            Paste a DataBard report link, evidence receipt, receipt hash, or supported transaction signature.
+            Verification stays within the stated evidence scope. No wallet connection is needed.
           </p>
         </div>
 
@@ -161,34 +264,34 @@ function VerifyPageInner() {
             runVerify(tx);
           }}
         >
-          <label htmlFor="verification-signature" className="sr-only">Transaction signature</label>
-          <input
+          <label htmlFor="verification-signature" className="sr-only">Evidence input</label>
+          <textarea
             id="verification-signature"
             value={tx}
             onChange={(e) => setTx(e.target.value)}
-            placeholder="Solana transaction signature (e.g. 5Kd7z…)"
+            placeholder="/earn/catoff, pasted evidence receipt JSON, receipt hash, or transaction signature"
             spellCheck={false}
             autoComplete="off"
-            className="flex-1 min-w-0 font-mono text-xs bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+            rows={4}
+            className="flex-1 min-w-0 resize-y font-mono text-xs bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
           />
-          <DitherButton
+          <button
             type="submit"
-            color="purple"
-            variant="solid"
-            bloom="low"
             disabled={loading || !tx.trim()}
-            className="px-6 py-3 text-sm font-semibold shrink-0"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-vivid)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:pointer-events-none disabled:opacity-40"
           >
             {loading ? "Verifying…" : "Verify"}
-          </DitherButton>
+          </button>
         </form>
 
         {/* Loading */}
         {loading && (
           <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-8 text-center text-[var(--text-muted)] text-sm animate-pulse hover-depth">
-            Fetching transaction from Solana and recomputing the report hash…
+            Checking the evidence and recomputing what can be recomputed…
           </div>
         )}
+
+        {!loading && evidenceResult && <EvidenceVerificationPanel result={evidenceResult} />}
 
         {/* Error / not found / not an attestation (ok:false) */}
         {!loading && result && !result.ok && (
@@ -395,8 +498,9 @@ function VerifyPageInner() {
                 1
               </span>
               <span>
-                <span className="text-[var(--text)] font-medium">Fetch the transaction</span> from
-                Solana RPC by its signature — the record lives on-chain, not on our servers.
+                <span className="text-[var(--text)] font-medium">Classify the evidence</span> — a
+                report link, pasted receipt, receipt hash, or supported Solana transaction signature.
+                Hash-only inputs are not treated as proof by themselves.
               </span>
             </li>
             <li className="flex gap-3">
@@ -404,8 +508,9 @@ function VerifyPageInner() {
                 2
               </span>
               <span>
-                <span className="text-[var(--text)] font-medium">Decode the SPL Memo</span> payload:
-                schema, health score, author, and the SHA-256 hash of the report script.
+                <span className="text-[var(--text)] font-medium">Recompute what is available</span> —
+                canonical receipt hashes, retained input preimages, deterministic report replay, or
+                the memo hash carried by a supported on-chain transaction.
               </span>
             </li>
             <li className="flex gap-3">
@@ -413,9 +518,9 @@ function VerifyPageInner() {
                 3
               </span>
               <span>
-                <span className="text-[var(--text)] font-medium">Recompute and compare</span> —
-                SHA-256 of the report script is recomputed and checked against the on-chain hash.
-                Any edit to the report changes the hash.
+                <span className="text-[var(--text)] font-medium">Show the evidence boundary</span> —
+                integrity, replay, issuer authentication, source truth, and on-chain anchoring are
+                separate claims. Unavailable checks are labelled unavailable, never silently passed.
               </span>
             </li>
           </ol>

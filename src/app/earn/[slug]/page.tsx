@@ -8,6 +8,7 @@ import { SponsorEdition, SponsorEditionShareRow } from "@/components/editions/Sp
 import { EditionCheckout } from "@/components/editions/EditionCheckout";
 import { PublicationFrame } from "@/components/editions/PublicationFrame";
 import { CopyReportLink } from "@/components/editions/CopyReportLink";
+import { ReportIntegrityStrip } from "@/components/editions/ReportIntegrityStrip";
 import { DitherField } from "@/components/editions/DitherField";
 import { focusSeriesFromRace, seedFromString } from "@/lib/dither-field";
 
@@ -70,7 +71,7 @@ export default async function EarnSponsorPage({ params }: PageProps) {
 
 
   return (
-    <main className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-10" id="main-content">
+    <main className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-6 sm:py-8" id="main-content">
       <div className="max-w-6xl mx-auto">
         <Link
           href="/earn"
@@ -103,41 +104,21 @@ export default async function EarnSponsorPage({ params }: PageProps) {
           </p>
         )}
         {!published && edition && (
-          <p className="mt-3">
+          <p className="mt-3 lg:hidden">
             <a
               href="#publish-report"
               className="inline-flex min-h-11 items-center text-xs font-medium text-[var(--text-muted)] underline decoration-[var(--border)] underline-offset-4 hover:text-[var(--text)]"
             >
-              Publish a dated edition · {"$"}{price} ↓
+              Preserve this edition · {"$"}{price} ↓
             </a>
           </p>
         )}
 
         {edition && (
-          <div className="mt-5">
-            <SponsorEditionShareRow
-              edition={edition}
-              slug={slug}
-              published={Boolean(published)}
-            />
-          </div>
+          <ReportIntegrityStrip edition={edition} slug={slug} published={Boolean(published)} />
         )}
 
         {loadError && <p className="mt-8 text-sm text-[var(--danger)]">{loadError}</p>}
-
-        {edition && showTerrain && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none relative mt-6 h-32 overflow-hidden rounded-xl border border-[var(--border)] md:h-40 [mask-image:linear-gradient(to_right,transparent_0%,black_15%,black_85%,transparent_100%)]"
-          >
-            <DitherField
-              series={terrain}
-              seed={seedFromString(edition.receipt.payloadHash)}
-              static={Boolean(published)}
-              className="h-full w-full"
-            />
-          </div>
-        )}
 
         {edition && (
           <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -145,6 +126,24 @@ export default async function EarnSponsorPage({ params }: PageProps) {
               <div className="paper-doc rounded-2xl px-5 py-6 sm:px-8 sm:py-8">
                 <SponsorEdition edition={edition} published={published} showAcquisition={Boolean(published)} />
               </div>
+              {showTerrain && (
+                <div className="mt-3">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none relative h-14 overflow-hidden rounded-lg border border-[var(--border)] [mask-image:linear-gradient(to_right,transparent_0%,black_12%,black_88%,transparent_100%)]"
+                  >
+                    <DitherField
+                      series={terrain}
+                      seed={seedFromString(edition.receipt.payloadHash)}
+                      static={Boolean(published)}
+                      className="h-full w-full"
+                    />
+                  </div>
+                  <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                    Dataset fingerprint · grown from the receipted input series
+                  </p>
+                </div>
+              )}
             </div>
             <aside
               id="publish-report"
@@ -160,8 +159,10 @@ export default async function EarnSponsorPage({ params }: PageProps) {
                     Published{" "}
                     {new Date(published.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
                     {" "}with a confirmed Solana payment. The unsigned evidence receipt contains
-                    input and report hashes; matching original data is needed to check them. It
-                    does not prove source accuracy or anchor the report on-chain.
+                    input and report hashes. Newly published editions retain the exact input
+                    preimage where persistence succeeds; older artifacts report replay as unavailable
+                    rather than pretending it was checked. The receipt does not prove source accuracy
+                    or anchor the report on-chain.
                   </p>
                   <Link
                     href="/earn"
@@ -174,15 +175,15 @@ export default async function EarnSponsorPage({ params }: PageProps) {
               ) : (
                 <>
                   <h2 id="publish-title" className="text-sm font-semibold">
-                    Publish a dated edition
+                    Preserve this dated edition
                   </h2>
                   <p className="mt-1 font-display text-2xl font-bold tabular-nums">
                     {"$"}{price} <span className="text-xs font-normal text-[var(--text-muted)]">one-time</span>
                   </p>
                   <p className="mt-3 text-xs leading-relaxed text-[var(--text-muted)]">
-                    Keep the report as it was at publication, with evidence hashes and
-                    payment attribution. Retained for five years. Pay with SOL, USDC or
-                    PUSD; network fees are extra.
+                    Pin this exact observed report as a dated public edition with evidence
+                    hashes and payment attribution. Retained for five years. Pay with SOL,
+                    USDC or PUSD; network fees are extra.
                   </p>
                   <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
                     A payment receipt on-chain is not evidence of source accuracy.
@@ -193,6 +194,19 @@ export default async function EarnSponsorPage({ params }: PageProps) {
                 </>
               )}
             </aside>
+          </div>
+        )}
+
+        {edition && (
+          <div className="mt-6 border-t border-[var(--border)] pt-5">
+            <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+              Share the artifact
+            </p>
+            <SponsorEditionShareRow
+              edition={edition}
+              slug={slug}
+              published={Boolean(published)}
+            />
           </div>
         )}
       </div>

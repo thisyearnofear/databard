@@ -14,6 +14,9 @@ import {
   getPublished,
   publishedForSponsor,
   publishEdition,
+  findPublishedByEvidenceHash,
+  retainEarnInputSnapshot,
+  getEarnInputSnapshot,
 } from "../src/lib/editions";
 import {
   claimPusdSignature,
@@ -123,6 +126,33 @@ describe("intents and publishing", () => {
     assert.equal(p2.paidBy, "Buyer111"); // second publish is a no-op
     assert.equal(publishedForSponsor("Test Sponsor Beta")?.slug, p1.slug);
     assert.equal(getPublished(p1.slug)?.txSignature, "sig_beta_1");
+    assert.equal(findPublishedByEvidenceHash(p1.edition.receipt.payloadHash)?.slug, p1.slug);
+    const resultHash = p1.edition.receipt.payload.resultHash;
+    if (typeof resultHash !== "string") throw new Error("edition receipt resultHash must be a string");
+    assert.equal(findPublishedByEvidenceHash(resultHash)?.slug, p1.slug);
+    assert.equal(findPublishedByEvidenceHash("0".repeat(64)), null);
+  });
+
+  it("retains and reads back exact Earn input preimages content-addressed by receipt hash", () => {
+    const sponsorListings = [listing({ id: `retain-${Date.now()}`, sponsor: { name: "Retention Sponsor" } })];
+    const edition = computeEarnEdition(sponsorListings, undefined, {
+      focus: sponsorFocus("Retention Sponsor", "/earn/retention-sponsor"),
+    });
+    const retained = retainEarnInputSnapshot(edition, sponsorListings);
+    assert.match(retained ?? "", /^[a-f0-9]{64}$/);
+    const snapshot = getEarnInputSnapshot(retained!);
+    assert.ok(snapshot);
+    assert.equal(snapshot!.listingsHash, retained);
+    assert.equal(JSON.stringify(snapshot!.listings), JSON.stringify(JSON.parse(JSON.stringify(sponsorListings))));
+  });
+
+  it("refuses to claim retention when supplied inputs do not match the receipt hash", () => {
+    const original = [listing({ id: `original-${Date.now()}`, sponsor: { name: "Retention Mismatch" } })];
+    const edition = computeEarnEdition(original, undefined, {
+      focus: sponsorFocus("Retention Mismatch", "/earn/retention-mismatch"),
+    });
+    const changed = [listing({ id: `changed-${Date.now()}`, sponsor: { name: "Retention Mismatch" } })];
+    assert.equal(retainEarnInputSnapshot(edition, changed), null);
   });
 });
 

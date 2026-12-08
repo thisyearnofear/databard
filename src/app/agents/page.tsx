@@ -10,8 +10,8 @@ import { getLatestIndex } from "@/lib/marketplace-index";
 import { buildMarketplaceSeries, seedFromString } from "@/lib/dither-field";
 
 export const metadata: Metadata = {
-  title: "DataBard for agents — Check, explain, verify",
-  description: "Give your agent a free data health check, compare services before paying, and inspect the evidence behind an answer.",
+  title: "DataBard for agents — Evidence before dependence",
+  description: "Machine-callable checks for data health, service quality, marketplace conditions, and receipted public reports.",
 };
 
 /* The landscape is grown from the marketplace index, which lives in the
@@ -49,33 +49,70 @@ export default function AgentsPage() {
           <div className="relative grid items-start gap-12 lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]">
           <div>
             <p className="enter-up font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--accent)]">DataBard for agents</p>
-            <h1 className="enter-up enter-delay-1 mt-4 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Check a service before you pay</h1>
-            <p className="enter-up enter-delay-2 mt-6 max-w-[44ch] text-base leading-relaxed text-[var(--text-muted)]">Try a free data health check or compare services before paying. The preview never authorizes a payment.</p>
+            <h1 className="enter-up enter-delay-1 mt-4 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Evidence before your agent depends on it</h1>
+            <p className="enter-up enter-delay-2 mt-6 max-w-[46ch] text-base leading-relaxed text-[var(--text-muted)]">Choose the job: check a dataset, inspect a service before payment, read marketplace conditions, or verify a receipted report. Free previews never authorize payment.</p>
             <p className="enter-up enter-delay-2 mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Listed on OKX.AI — passed platform review, Nov 2026</p>
-            <ul className="enter-up enter-delay-3 mt-10 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+            <div className="enter-up enter-delay-3 mt-10 grid gap-3 sm:grid-cols-2">
               {[
-                { title: "Check your data — free example", href: "#try-health-check", note: "Demo data", icon: "check" },
-                { title: "Check a service — free preview", href: "/probe", note: "Gate check only, not paid output", icon: "search" },
-                { title: "Marketplace health index", href: "/probe/marketplace", note: "Unpaid listing checks", icon: "chart" },
-                { title: "Agent ID receipts", href: "/probe/agent-id", note: "Median-of-5 evidence", icon: "chain" },
-                { title: "Check an anchored report", href: "/verify", note: "No wallet needed", icon: "link" },
+                { title: "Check a service before paying", body: "Measure whether a candidate service answers its public interface.", href: "/probe", note: "Free preview", icon: "search", primary: true },
+                { title: "Check your own data", body: "Run a labelled sample health check before connecting a real source.", href: "#try-health-check", note: "Demo data", icon: "check", primary: false },
+                { title: "Verify a report or receipt", body: "Inspect evidence hashes and reproducibility before citing a finding.", href: "/verify", note: "No wallet", icon: "link", primary: false },
+                { title: "Inspect marketplace health", body: "Browse measured service-interface evidence across indexed providers.", href: "/probe/marketplace", note: "Public evidence", icon: "chart", primary: false },
+                { title: "Open Agent ID receipts", body: "Read median-of-five public MCP interface receipts anchored on BNB Chain.", href: "/probe/agent-id", note: "Anchored receipts", icon: "chain", primary: false },
               ].map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className="group flex min-h-11 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
-                    <PixelIcon name={item.icon as "check" | "search" | "chart" | "link" | "chain"} size={14} className="shrink-0 text-[var(--accent)]" />
-                    <span className="min-w-0 flex-1 text-sm font-semibold transition-colors group-hover:text-[var(--accent)]">{item.title}</span>
-                    <span className="hidden shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)] sm:inline">{item.note}</span>
-                    <span aria-hidden="true" className="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]">→</span>
-                  </Link>
-                </li>
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`group rounded-xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${item.primary ? "border-[var(--accent)]/60 bg-[var(--accent)]/10 sm:col-span-2" : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]/45"}`}
+                >
+                  <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)]">
+                    <PixelIcon name={item.icon as "check" | "search" | "chart" | "link" | "chain"} size={13} />
+                    {item.note}
+                  </span>
+                  <span className="mt-2 block text-sm font-semibold transition-colors group-hover:text-[var(--accent)]">{item.title}</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-[var(--text-muted)]">{item.body}</span>
+                </Link>
               ))}
-            </ul>
+            </div>
             <p className="enter-up enter-delay-3 mt-3 text-xs leading-relaxed text-[var(--text-muted)]">
-              Checks listing access, not paid results.
+              Free previews check access and interface evidence; they never authorize payment or prove paid output correctness.
             </p>
           </div>
           <AgentHealthDemo />
           </div>
+        </section>
+        <section className="mt-12" aria-labelledby="machine-contract-title">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="machine-contract-title" className="text-lg font-bold tracking-tight">What an agent receives</h2>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">schema-shaped example</p>
+          </div>
+          <div className="mt-4 grid gap-px overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
+            <div className="bg-[var(--surface)] p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Input</p>
+              <pre className="mt-3 overflow-x-auto text-xs leading-relaxed text-[var(--text)]">{`POST /api/mcp/service-score
+content-type: application/json
+
+{"query":"token security"}`}</pre>
+            </div>
+            <div className="bg-[var(--surface)] p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Output shape</p>
+              <pre className="mt-3 overflow-x-auto text-xs leading-relaxed text-[var(--text)]">{`{
+  "ok": true,
+  "verdict": "caution",
+  "keyFindings": ["payment gate verified, delivery not yet verified"],
+  "nextStep": "Proceed with caution…",
+  "matches": [{
+    "score": 72,
+    "status": "healthy",
+    "verification": "gate",
+    "paid": false
+  }]
+}`}</pre>
+            </div>
+          </div>
+          <p className="mt-3 max-w-[68ch] text-xs leading-relaxed text-[var(--text-muted)]">
+            Values above illustrate the response shape. Verdicts are evidence-scoped: <span className="font-mono">safe_to_pay</span>, <span className="font-mono">caution</span>, <span className="font-mono">avoid</span>, or <span className="font-mono">unknown</span> — never a universal endorsement.
+          </p>
         </section>
         <hr className="dither-rule mt-16" aria-hidden="true" />
         <section className="pt-8" aria-label="Agent integration">

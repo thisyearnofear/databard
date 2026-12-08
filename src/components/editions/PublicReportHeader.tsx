@@ -15,6 +15,7 @@ export function PublicReportHeader() {
   const items = [
     { href: "/earn", label: "Reports", active: pathname === "/earn" || pathname.startsWith("/earn/") || pathname === "/superteam", extra: "" },
     { href: "/agents", label: "Agents", active: pathname === "/agents" || pathname.startsWith("/probe"), extra: "" },
+    { href: "/verify", label: "Verify", active: pathname === "/verify", extra: "" },
     { href: "/#divisions", label: "Connect", active: false, extra: "" },
   ];
 

@@ -4,10 +4,16 @@ import { ReportLanding } from "@/components/editions/ReportLanding";
 import { hasWizardParam } from "@/lib/product/workspaces";
 
 export const metadata: Metadata = {
-  title: "DataBard — Superteam Earn · Public reports",
-  description: "Find your organization's report — listings, rewards and builder submissions on Superteam Earn. The same engine can analyze your own data.",
-  openGraph: { title: "DataBard — Superteam Earn · Public reports", description: "Listings, rewards and builder submissions on Superteam Earn — and your own data estate." },
-  twitter: { title: "DataBard — Superteam Earn · Public reports", description: "Listings, rewards and builder submissions on Superteam Earn — and your own data estate." },
+  title: "DataBard — Public accounting you can check",
+  description: "DataBard turns public data into dated, receipted findings — reports people share and evidence agents can call before money moves.",
+  openGraph: {
+    title: "DataBard — Public accounting you can check",
+    description: "Dated, receipted public reports for ecosystems and evidence tools for agents.",
+  },
+  twitter: {
+    title: "DataBard — Public accounting you can check",
+    description: "Dated, receipted public reports for ecosystems and evidence tools for agents.",
+  },
 };
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

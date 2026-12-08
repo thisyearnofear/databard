@@ -47,6 +47,20 @@ export async function GET(_req: Request, { params }: RouteProps) {
     const focus = edition.focus;
     const race = edition.race;
     const raceMax = Math.max(1, ...race.keys.map((k) => Number(race.rows.at(-1)?.[k]) || 0));
+    const strongest = [
+      { rank: focus.rankByListings, pool: edition.totals.sponsors, label: "by listings" },
+      { rank: focus.rankByRewards, pool: edition.totals.sponsors, label: "by reward volume" },
+      { rank: focus.rankBySubmissions, pool: edition.totals.sponsors, label: "by builder submissions" },
+      ...(focus.isChapter && focus.rankByRewardsChapters > 0
+        ? [{ rank: focus.rankByRewardsChapters, pool: edition.chapters.length, label: "among chapters" }]
+        : []),
+    ].filter((candidate) => candidate.rank > 0)
+      .sort((a, b) => a.rank - b.rank || b.pool - a.pool)[0] ??
+      { rank: focus.rankByListings, pool: edition.totals.sponsors, label: "by listings" };
+    const observedAt = new Date(edition.observedAt);
+    const observedLabel = Number.isNaN(observedAt.getTime())
+      ? "PUBLIC DATA"
+      : `OBSERVED ${observedAt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()}`;
     const PW = 1072, PH = 200;
     const colorOf = (k: string) =>
       k === focus.name ? FOCUS_COLOR : OTHER_COLORS[race.keys.indexOf(k) % OTHER_COLORS.length];
@@ -68,29 +82,29 @@ export async function GET(_req: Request, { params }: RouteProps) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ fontSize: "18px", letterSpacing: "0.28em", textTransform: "uppercase", color: "#7c5bf5" }}>
-                Superteam Earn economy
+                DataBard · Public accounting
               </div>
-              <div style={{ fontSize: "22px", color: "#8888a0", marginTop: "8px" }}>
-                {`${edition.totals.listings.toLocaleString("en-US")} listings · ${edition.totals.submissions.toLocaleString("en-US")} submissions`}
+              <div style={{ fontSize: "20px", color: "#8888a0", marginTop: "8px" }}>
+                {`${edition.totals.listings.toLocaleString("en-US")} listings · ${edition.totals.submissions.toLocaleString("en-US")} submissions · ${observedLabel}`}
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-              <div style={{ fontSize: "40px", fontWeight: 700 }}>{`#${focus.rankByListings}`}</div>
+              <div style={{ fontSize: "40px", fontWeight: 700 }}>{`#${strongest.rank}`}</div>
               <div style={{ fontSize: "14px", color: "#8888a0", letterSpacing: "0.16em", textTransform: "uppercase" }}>
-                {`${focus.short} by listings · all-time`}
+                {`${focus.short} ${strongest.label}`}
               </div>
             </div>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", marginTop: "36px" }}>
-            <div style={{ fontSize: "18px", color: "#7c5bf5", letterSpacing: "0.18em", textTransform: "uppercase" }}>
-              {focus.name}
+            <div style={{ fontSize: "17px", color: "#7c5bf5", letterSpacing: "0.18em", textTransform: "uppercase" }}>
+              {`${focus.name} · evidence receipt`}
             </div>
-            <div style={{ fontSize: "48px", fontWeight: 700, marginTop: "8px", letterSpacing: "-0.03em" }}>
-              {`${focus.listings} listings · ${fmtUsd(focus.usdRewards)}`}
+            <div style={{ fontSize: "47px", fontWeight: 700, marginTop: "8px", letterSpacing: "-0.03em", maxWidth: "1010px" }}>
+              {edition.headline.card}
             </div>
-            <div style={{ fontSize: "22px", color: "#b0b0c8", marginTop: "10px", maxWidth: "980px" }}>
-              {`${focus.submissions.toLocaleString("en-US")} builder submissions — ${edition.headline.card}`}
+            <div style={{ fontSize: "22px", color: "#b0b0c8", marginTop: "12px", maxWidth: "980px" }}>
+              {`${focus.listings} listings · ${fmtUsd(focus.usdRewards)} in USD rewards · ${focus.submissions.toLocaleString("en-US")} builder submissions`}
             </div>
           </div>
 

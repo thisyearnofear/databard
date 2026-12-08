@@ -81,6 +81,12 @@ export const EVENT_TYPES = [
   "edition_publish_start",
   "edition_payment_recovery",
   "edition_share_copy",
+  // Public-accounting brand surfaces
+  "verification_start",        // submitted a verification input (meta: kind)
+  "verification_result",       // verification completed (meta: kind, result)
+  "verification_copy_hash",    // copied a receipt/hash from verification UI
+  "home_door_click",           // selected reports/agents/connect doorway (meta: door)
+  "report_integrity_open",     // opened integrity details on a report page
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

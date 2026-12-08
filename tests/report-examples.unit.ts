@@ -22,6 +22,7 @@ it("projects available examples from one frozen source without revaluing token r
   assert.equal(examples[1].usdRewards, 50);
   assert.equal(examples[1].submissions, 5);
   assert.ok(examples.every((example) => example.observedAt === loaded.observedAt && example.source === "snapshot"));
+  assert.ok(examples.every((example) => /^[a-f0-9]{64}$/.test(example.receiptHash)));
   assert.deepEqual(buildReportExamples(loaded, requestedAt), examples);
   assert.equal(JSON.stringify(loaded), before);
 });
