@@ -5,7 +5,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { computeEarnEdition, isStableToken, loadEarnListings, type EarnListing } from "../src/lib/superteam-earn";
+import { computeEarnEdition, isStableToken, loadEarnListings, sponsorFocus, type EarnListing } from "../src/lib/superteam-earn";
 import { hashEvidence, verifyEvidenceReceipt } from "../src/lib/evidence-receipt";
 
 const NOW = new Date("2026-09-17T12:00:00Z");
@@ -82,6 +82,40 @@ describe("computeEarnEdition", () => {
     // Past tense + all-time: the count is of published listings, not a live rate.
     assert.match(e.headline.claim, /more Earn listings/);
     assert.match(e.headline.claim, /has published/);
+  });
+
+  it("uses a leading submission rank when it is the sponsor's strongest evidence", () => {
+    const e = computeEarnEdition(
+      [
+        listing({ sponsor: { name: "Catoff" }, rewardAmount: 10, _count: { Submission: 1000 } }),
+        listing({ sponsor: { name: "Superteam UK" }, rewardAmount: 500, _count: { Submission: 20 } }),
+        listing({ sponsor: { name: "Superteam UK" }, rewardAmount: 500, _count: { Submission: 20 } }),
+      ],
+      NOW,
+      { focus: sponsorFocus("Catoff", "/earn/catoff") },
+    );
+    assert.equal(e.focus.rankBySubmissions, 1);
+    assert.ok(e.focus.rankByListings > 1);
+    assert.ok(e.focus.rankByRewards > 1);
+    assert.match(e.headline.claim, /leads the Earn economy on builder submissions/);
+    assert.match(e.headline.line, /1,000 builder submissions/);
+
+    const runnerUp = computeEarnEdition(
+      [
+        listing({ sponsor: { name: "Catoff" }, rewardAmount: 10, _count: { Submission: 1000 } }),
+        listing({ sponsor: { name: "Dominant" }, rewardAmount: 500, _count: { Submission: 2000 } }),
+        listing({ sponsor: { name: "Superteam UK" }, rewardAmount: 500, _count: { Submission: 20 } }),
+        listing({ sponsor: { name: "Superteam UK" }, rewardAmount: 500, _count: { Submission: 20 } }),
+        listing({ sponsor: { name: "Volume" }, rewardAmount: 100, _count: { Submission: 1 } }),
+        listing({ sponsor: { name: "Volume" }, rewardAmount: 100, _count: { Submission: 1 } }),
+      ],
+      NOW,
+      { focus: sponsorFocus("Catoff", "/earn/catoff") },
+    );
+    assert.equal(runnerUp.focus.rankBySubmissions, 2);
+    assert.ok(runnerUp.focus.rankByListings > 2);
+    assert.match(runnerUp.headline.claim, /ranks #2 by builder submissions/);
+    assert.match(runnerUp.headline.card, /#2 by builder submissions/);
   });
 
   it("liveNow counts deadline in the future, not the API status field", () => {

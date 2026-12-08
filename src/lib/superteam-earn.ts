@@ -24,7 +24,7 @@ const SNAPSHOT_FILE = path.join(process.cwd(), "src/lib/superteam-earn.snapshot.
 const FETCH_TIMEOUT_MS = 10_000;
 
 /** Bump when the computation below changes, so receipts stay comparable. */
-export const EARN_REPORT_VERSION = 1;
+export const EARN_REPORT_VERSION = 2;
 
 const STABLE_TOKENS = new Set(["USDC", "USDG", "USDT", "USD"]);
 const CHAPTER_RE = /^superteam/i;
@@ -142,6 +142,8 @@ export interface EarnEdition {
     rankByListings: number;
     /** Rank among ALL sponsors by stable rewards. */
     rankByRewards: number;
+    /** Rank among ALL sponsors by submission entries (not unique builders). */
+    rankBySubmissions: number;
     /** Rank among chapters only — 0 for non-chapter sponsors. */
     rankByRewardsChapters: number;
     listings: number;
@@ -389,6 +391,7 @@ export function computeEarnEdition(
   const allSponsors = [...sponsors.entries()].map(([name, a]) => ({ name, ...a }));
   const byListings = [...allSponsors].sort((a, b) => b.listings - a.listings);
   const byRewardsAll = [...allSponsors].sort((a, b) => b.usdRewards - a.usdRewards || b.listings - a.listings);
+  const bySubmissionsAll = [...allSponsors].sort((a, b) => b.submissions - a.submissions || b.listings - a.listings);
   // The focus may appear under small name variants ("SuperteamUK") — aggregate
   // every sponsor key the matcher claims, not just the canonical spelling.
   const focusAgg = allSponsors
@@ -404,6 +407,7 @@ export function computeEarnEdition(
     );
   const rankByListings = byListings.findIndex((s) => isFocus(s.name)) + 1;
   const rankByRewards = byRewardsAll.findIndex((s) => isFocus(s.name)) + 1;
+  const rankBySubmissions = bySubmissionsAll.findIndex((s) => isFocus(s.name)) + 1;
   const rankByRewardsChapters = chapters.find((c) => isFocus(c.name))?.rank ?? 0;
   const isChapter = CHAPTER_RE.test(focus.name);
 
@@ -433,6 +437,7 @@ export function computeEarnEdition(
     isChapter,
     rankByListings,
     rankByRewards,
+    rankBySubmissions,
     rankByRewardsChapters,
     listings: focusAgg.listings,
     usdRewards: focusAgg.usdRewards,
@@ -483,6 +488,7 @@ export function computeEarnEdition(
   const rankCandidates = [
     { dim: "listings", rank: rankByListings, pool: allSponsors.length },
     { dim: "rewards", rank: rankByRewards, pool: allSponsors.length },
+    { dim: "submissions", rank: rankBySubmissions, pool: allSponsors.length },
     ...(isChapter && rankByRewardsChapters > 0
       ? [{ dim: "chapters", rank: rankByRewardsChapters, pool: chapters.length }]
       : []),
@@ -499,9 +505,13 @@ export function computeEarnEdition(
           ? `leads all ${best.pool} Superteam chapters on reward dollars`
           : best.dim === "chapters"
             ? `ranks #${best.rank} of ${best.pool} chapters by reward volume`
-            : best.dim === "rewards"
-              ? `ranks #${best.rank || "?"} by reward volume in the Earn economy`
-              : `ranks #${best.rank || "?"} by listings in the Earn economy`;
+            : best.dim === "submissions" && best.rank === 1
+              ? "leads the Earn economy on builder submissions"
+              : best.dim === "submissions"
+                ? `ranks #${best.rank || "?"} by builder submissions in the Earn economy`
+                : best.dim === "rewards"
+                  ? `ranks #${best.rank || "?"} by reward volume in the Earn economy`
+                  : `ranks #${best.rank || "?"} by listings in the Earn economy`;
   const rankPhrase = `${focus.name} ${claimBody}`;
   const rewardRankLine = isChapter
     ? `#${rankByRewardsChapters || "?"} of ${chapters.length} chapters by reward volume`
@@ -514,7 +524,7 @@ export function computeEarnEdition(
         ? `${rankPhrase}.`
         : best.dim === "chapters"
           ? `#${best.rank} of ${best.pool} chapters by reward volume.`
-          : `#${best.rank || "?"} by ${best.dim === "rewards" ? "reward volume" : "listings"} in the Earn economy.`,
+          : `#${best.rank || "?"} by ${best.dim === "rewards" ? "reward volume" : best.dim === "submissions" ? "builder submissions" : "listings"} in the Earn economy.`,
   };
 
   const permalink = `${PUBLIC_BASE}${focus.path}`;
