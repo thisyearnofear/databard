@@ -210,6 +210,8 @@ Dark-first. An inline pre-hydration script in `layout.tsx` reads `localStorage["
 - `docs/OPERATIONS.md` — prod env, schedule cron, stay-alive / shared PM2
 - `docs/UNIT_ECONOMICS.md` — margins per revenue shape (editions, x402 briefing, probe, legacy Pro)
 - `docs/PLAN.md` — roadmap (Phases 1-9 compressed history, 10-14 forward)
+- `docs/HYPER_ELEMENTS_TEMPLATE_CHALLENGE.md` — assessed opportunity: Receipted Benchmark Scorecard template, with go/no-go gates and honesty constraints
+- `docs/ZAPIER_BUILD_WEEK.md` — assessed Zapier MCP distribution/dogfood channel; no adapter or delivery-layer dependency
 - `docs/DATA_SOURCES_ARCHITECTURE.md` — tiered source architecture (Tier 0 public datasets → Tier 2b Monid)
 - `docs/DATAHUB_HACKATHON.md` — DataHub Agent Hackathon submission packet (pitch, judging-criteria map, setup, demo shot list)
 - `docs/MONID_HACKATHON.md` — Monid "We Kill" hackathon packet (generic metered-endpoint kill, measured-cost receipt, deferred video/social checklist)
