@@ -97,6 +97,12 @@ Funnel (GTM instrumentation):
 - `marketplace_index_view` — visited `/probe/marketplace` (OKX.AI health index)
 - `agent_id_index_view` — visited `/probe/agent-id` (BNB Agent ID receipt index)
 - `agent_id_receipt_view` — opened an Agent ID receipt detail page (meta: service slug)
+- `agent_id_subject_derive` — derived or prefilled an Agent ID Probe subject (meta: surface, kind)
+- `agent_id_prompt_copy` — copied the Binance AI Pro request prompt (meta: surface)
+- `agent_id_request_link_copy` — copied a prefilled Agent ID request link (meta: surface)
+- `agent_id_wallet_connect` — connected an injected wallet for an Agent ID request (meta: surface, result)
+- `agent_id_request_send` — submitted or failed to submit `requestProbe` from the injected wallet path (meta: surface, result, subject)
+- `agent_id_request_confirmed` — `requestProbe` transaction reached a terminal receipt state (meta: surface, result, subject)
 - `service_score_lookup` — `databard_service_score` tool called
 - `pro_payment_recovery` — Pro checkout needed a re-check (meta: method, via=auto|manual, reason)
 - `briefing_paid` — paid x402 `databard_briefing` call served (server-side `recordEvent`; meta: mode=marketplace|schema, scope, audio)

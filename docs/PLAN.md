@@ -61,6 +61,15 @@ v1 unless Binance Web3 API credentials arrive; deployment, verification, and
 external-wallet traction remain unresolved. First-market scan:
 [`AGENT_ID_HACKATHON_INVENTORY.md`](AGENT_ID_HACKATHON_INVENTORY.md).
 
+Validation outcome on Dec 8: the contract, production request loop, and
+compliant injected-wallet path shipped, but the read-only scan at 12:49 UTC
+still showed 0/30 distinct external Agent ID requesters after targeted GitHub,
+X, and Colony outreach. That fails the internal continuation gate. Do not do
+further hackathon-specific engineering or manufactured interaction chasing;
+any official submission is owner-only, cheap visibility and must state the
+adoption state honestly. Return to Phase 11 edition-loop proof after the
+deadline.
+
 ## History (compressed)
 
 | Phase | Era | Outcome |

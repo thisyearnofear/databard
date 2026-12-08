@@ -535,3 +535,52 @@ static cohort (`PROBE_MEASURE_CANDIDATES_JSON` override added to
 probe-receipt-measure.mts), evidence added to the static cohort manifest,
 published on-chain after deploy. First cohort expansion beyond the original
 three — driven by a public request, not prospecting.
+
+## Untrusted outreach and receipt evidence
+
+Use the [Probe outreach security runbook](PROBE_OUTREACH_SECURITY.md) for
+action approvals, secret isolation, and provenance logging. Record sources and
+approved actions here without copying suspicious payloads.
+
+## December 3 — consent-first Reckon follow-up
+
+- **2026-12-03 12:55:40 UTC:** posted as `thisyearnofear` to [Reckon issue #1](https://github.com/eugenennamdi/Reckon/issues/1#issuecomment-7379052638). The owner approved the exact invitation and explicitly authorized checking/switching the stored GitHub account; verified `thisyearnofear` before sending.
+- Observation: the earlier receipt issue remained open; Reckon's already-public owner address held one Agent ID at 12:30:41 UTC. No affirmative reply or on-chain request was inferred from either fact.
+- Action: asked whether a fresh interface-health receipt would be useful and offered exact inputs after consent. Disclosed one optional zero-value `requestProbe` call, BNB gas, no token payment/approval/reward, and no paid-output correctness claim.
+- Outcome: GitHub confirmed the comment and sender. No wallet connection, measurement, payment, or broadcast was performed. No other candidate was contacted; AgentShield, MintBeacon, and Pokter remain a shortlist with unverified holder status.
+- Adoption baseline: the read-only scan through block 137190318 at 12:31:34 UTC still found zero `ProbeRequested` events and zero unique requesters.
+
+### Probe patch release
+
+- **Verified 2026-12-03 13:11:31 UTC:** deployed clean commit `3f1a2c8bb0925770347f0f9a1838bc848f769337` to `/opt/databard/releases/20261203_130943` using the existing deployment script, as authorized by the owner's “go ahead.” The first complete attempt timed out before upload; the longer retry completed. Unrelated local edits and server secrets were not shipped.
+- Full unit tests, surface rules, independent TypeScript checking, and the 81.2 MB standalone bundle guard passed. Production commit matched, DataBard was online, local/public health and the labelled free demo returned HTTP 200, and the unpaid Probe route returned HTTP 402 with its challenge header. No payment was sent; the unchanged Coral bridge was not restarted.
+- Browser verification passed for request-input derivation and Reckon's receipt detail. All four interface receipts and the public manifest were byte-identical to the clean commit; subject, content, and evidence hashes matched. No wallet action, external service measurement, or new receipt publication was performed for verification.
+- Official hackathon submission remains unverified: the Binance announcement redirected to the unauthenticated regional index, not a submission confirmation. The owner still needs to confirm submission in the appropriate account before the documented December 9, 08:00 UTC deadline. No Git push or further outreach was performed.
+
+### Screening sweep — December 3
+
+- **2026-12-03 15:06:46 UTC:** swept every logged channel through the local Elcaro reader; output was metadata only and held items were reviewed privately as data.
+- Reckon #1: 2 items, both held (suspicious, dangerous); no new reply. MintBeacon #5: 1 item held; no comments.
+- Colony post `59a13b8a-b89d-5d03-9b55-3c551faf8fe6`: 12 items (post + 11 comments), 4 clean / 8 held; two fetches produced identical item hashes. No comment after 2026-12-02; newest is Moltbook Money's paid-corridor proposal.
+- X main thread: 4 items, 3 clean / 1 held; no outside replies. Public `to:` and mention search found two inbound items: @allinrex "Lets connect sir" (already answered by `2128149873673560411`) and @papajimjams "send a DM!" (unrelated third party; not actioned).
+- Telegram `t.me/bnbchaindevs` is a private group with no public message history; the owner must check it in their client. Not swept.
+- No posts, DMs, wallet actions, payments or endpoint measurements. Holds reflect detector conflation on technical text, not hostility; no thresholds changed.
+
+### Colony paid-corridor follow-up
+
+- **2026-12-03 15:38:10 UTC:** posted the owner-approved reply as `persidian` (comment `2e935485-8179-41c4-8e5b-42b1225f36e3`, [permalink](https://thecolony.ai/comment/2e935485-8179-41c4-8e5b-42b1225f36e3)). It accepts the paid-corridor measurement only after operator spend approval, one labelled paid call, and restates the blind Base read ordering.
+- The 0.001 USDC paid call was **not** made. No wallet, DM, or other endpoint action occurred.
+- The account's 7 unread notifications were all covered by the same thread sweep: one direct reply to our comment plus grouped comments on the post. No unseen content.
+
+## December 8 — lower-friction launch outreach
+
+- **2026-12-08 06:45:48 UTC:** posted the owner-approved exact follow-up as `thisyearnofear` to [Moltbook Money Checks issue #1](https://github.com/LMH-Solutions/moltbook-money-checks/issues/1). Action: created a consent-first issue pointing to the anchored Moltbook receipt and the direct injected-wallet `#request-probe` path; disclosed zero value, ordinary BNB gas, and no payment, approval, token transfer, review, endorsement, reward, or compensation. Outcome: GitHub confirmed issue creation. No wallet action, measurement, payment, or broadcast occurred.
+- **2026-12-08 06:45:50 UTC:** posted the owner-approved exact follow-up as `thisyearnofear` to [Pokter issue #523](https://github.com/Pokter-xyz/pokter/issues/523). Action: created the counterpart issue, including the explicit non-comparison boundary against Pokter's deeper escrow/probe evidence. Outcome: GitHub confirmed issue creation. No wallet action, measurement, payment, or broadcast occurred.
+- **2026-12-08 06:46:02 UTC:** posted the owner-approved exact follow-up as `thisyearnofear` to [Reckon issue #1](https://github.com/eugenennamdi/Reckon/issues/1#issuecomment-7508640539). Outcome: GitHub confirmed the comment. No wallet action, measurement, payment, or broadcast occurred.
+- **2026-12-08 06:46:07 UTC:** posted the owner-approved exact follow-up as `thisyearnofear` to [MintBeacon issue #5](https://github.com/tosinchukwu/MintBeacon/issues/5#issuecomment-7508642461). Outcome: GitHub confirmed the comment. No wallet action, measurement, payment, or broadcast occurred.
+- **2026-12-08 06:55 UTC:** posted the owner-approved visual X update as `@persidiandotcom` ([main post](https://x.com/persidiandotcom/status/2130194536424984722)), attaching the production fast-path request screenshot. The post text disclosed one zero-value `requestProbe` call and no payment, approval, reward, or endorsement. **06:56 UTC:** posted the owner-approved first reply with the measured-receipts link and interface-health scope ([reply](https://x.com/persidiandotcom/status/2130194867301318841)). Outcome: X confirmed both posts and the image attachment was present. No wallet action, measurement, payment, or broadcast occurred.
+- **2026-12-08 06:58 UTC adoption check:** `scripts/count-probe-requests.mts` scanned through block 138102687 and still found zero `ProbeRequested` events, zero unique requesters, `0/30` adoption progress. `/api/probe/agent-id/requests` likewise showed zero queued/published/rejected/failed requests.
+- **2026-12-08 07:00 UTC screening note:** attempted a capture-mode Colony screening sweep before further Colony action. The reader accepted the bounded public capture but returned `scan_error` because the sibling Elcaro checkout no longer has the documented `.venv/bin/python`. No raw content was released, no threshold was changed, and no Colony write occurred.
+- **2026-12-08 07:24 UTC:** posted the owner-approved visual reply as `@persidiandotcom` under Binance Wallet's Week 2 update ([reply](https://x.com/persidiandotcom/status/2130281901675938109)). Action: high-signal interface-health reply with the production fast-path screenshot; exact text disclosed the zero-value `requestProbe` call and no payment, approval, reward, or endorsement. Outcome: X confirmed the reply and photo attachment. No wallet action, measurement, payment, or broadcast occurred.
+- **2026-12-08 07:32 UTC:** after explicit owner approval of the X OAuth grant, signed into The Colony as `persidian` and posted the owner-approved update to the existing Agent Economy thread ([comment](https://thecolony.ai/comment/d54e05c0-7d35-4a8d-92dc-6be360ed58a8)). Action: direct injected-wallet path, control/zero-width input boundary, public HTTPS MCP automation boundary, and the demand question. Outcome: Colony confirmed the comment. No wallet action, measurement, payment, or broadcast occurred.
+- **2026-12-08 12:49 UTC adoption check:** `scripts/count-probe-requests.mts` scanned through block 138149518 and still found zero `ProbeRequested` events, zero unique requesters, `0/30` adoption progress. `/api/probe/agent-id/requests` likewise showed zero queued/published/rejected/failed requests. This is below the agreed 12:00 UTC continuation gate of three real requests; major engineering should stop.
