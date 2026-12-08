@@ -114,8 +114,10 @@ was malicious or that all outreach channels were rechecked.
 Fourteen reader tests and 51 Python worker tests cover clean and forged inputs,
 flags independent of policy action, provenance/coverage mismatches, malformed
 scanner output, process failures, fixed credential-free worker launch, UTF-8
-and byte bounds, stalled stdin, and separate action authority. Type-check and
-surface-rule checks passed. Run the focused suites without loading secrets:
+and byte bounds, stalled stdin, and separate action authority. Eleven reader
+checks run everywhere; the three live-worker checks skip cleanly when the
+optional Elcaro environment is unavailable. Type-check and surface-rule checks
+passed. Run the focused suites without loading secrets:
 
 ```sh
 env -i PATH=/usr/bin:/bin "$(command -v node)" --import tsx --test \
