@@ -206,6 +206,7 @@ Dark-first. An inline pre-hydration script in `layout.tsx` reads `localStorage["
 ## Docs
 - `docs/STRATEGY.md` — north star (public accounting: reports people share, tools agents call), positioning, principles (rewritten Sep 2026)
 - `docs/GTM.md` — the two distribution loops (edition shares, agent discovery), hooks, manual outreach
+- `docs/PHASE11_EDITION_OUTREACH.md` — prepared first-10 Earn sponsor outreach targets, evidence, rules, and decision gate
 - `docs/DESIGN.md` — surface contract: invariants every page holds (tokens, PixelIcon, tracked CTAs, honest labels) + what check-surface-rules.mjs enforces
 - `docs/OPERATIONS.md` — prod env, schedule cron, stay-alive / shared PM2
 - `docs/UNIT_ECONOMICS.md` — margins per revenue shape (editions, x402 briefing, probe, legacy Pro)
