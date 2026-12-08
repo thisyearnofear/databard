@@ -67,12 +67,12 @@ export function AgentIdIndexView({
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
           The BNB Chain <a href={PROBE_RECEIPT_REGISTRY_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">ProbeReceiptRegistry source is verified on BscScan</a>:
           <code className="break-all"> {PROBE_RECEIPT_REGISTRY_ADDRESS}</code>. The measured receipts below are anchored by publisher transactions linked from each detail page. Nothing on this
-          page asks for a wallet, approval, payment, or signature; Agent ID holders interact only if they independently
-          choose to request a future measurement.
+          page requires a wallet, approval, payment, or signature. Agent ID holders interact only if they independently
+          choose to request a future measurement; the optional fast path uses injected-wallet confirmation with no QR or pairing login.
         </p>
       </section>
 
-      <ProbeRequestHelper presets={receipts.map((receipt) => ({
+      <ProbeRequestHelper surface="index" presets={receipts.map((receipt) => ({
         service: receipt.service,
         subjectUri: receipt.subjectUri,
         subjectHash: receipt.subjectHash,

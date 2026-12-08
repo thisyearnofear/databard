@@ -138,7 +138,8 @@ it("Agent ID index leads with measured evidence, verified-registry state and hon
   assert.match(html, /Request loop status/);
   assert.match(html, /queued/);
   assert.match(html, /public HTTPS MCP endpoints/);
-  assert.match(html, /does not connect a wallet/);
+  assert.match(html, /injected-wallet fast path/);
+  assert.match(html, /Binance AI Pro\/BscScan fallback/);
   assert.match(html, /hash verified/);
   assert.match(html, /BGOAT/);
   assert.match(html, /machine-readable/);
@@ -156,9 +157,13 @@ it("Agent ID receipt detail carries hashes, samples, replication and badge evide
   assert.match(html, /README badge/);
   assert.match(html, /Anchoring transaction/);
   assert.match(html, /Verified registry/);
-  assert.match(html, /Agent ID demand signal/);
+  assert.match(html, /Request a Probe measurement/);
+  assert.match(html, /This receipt subject is prefilled/);
+  assert.match(html, /Fast path — injected wallet/);
+  assert.match(html, /no QR code, pairing code, approval, or signature/);
+  assert.match(html, /copy request link/);
   assert.match(html, /zero-value/);
-  assert.match(html, /not a payment, approval, token/);
+  assert.match(html, /no reward, compensation, payment, approval, token transfer/);
   assert.match(html, /api\/probe\/agent-id-badge\/pokter/);
   assert.match(html, /not proof of paid-output correctness|does not invoke tools/);
 });

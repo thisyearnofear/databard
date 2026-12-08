@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { AgentIdReceipt } from "@/lib/agent-id-receipts";
 import { scoreDitherColor, scoreTintClass } from "@/lib/product/score-tone";
 import { Gauge, PixelIcon } from "@/components/dither-kit";
-import { PROBE_RECEIPT_PUBLISH_TXS, PROBE_RECEIPT_REGISTRY_URL, PROBE_RECEIPT_REGISTRY_WRITE_URL, bscscanTxUrl } from "@/lib/probe-receipt-chain";
+import { PROBE_RECEIPT_PUBLISH_TXS, PROBE_RECEIPT_REGISTRY_URL, bscscanTxUrl } from "@/lib/probe-receipt-chain";
+import { receiptReplicationCommand } from "@/lib/probe-receipt";
+import { ProbeRequestHelper } from "@/components/probe/ProbeRequestHelper";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -28,8 +30,7 @@ export function AgentIdReceiptDetailView({
   const latencies = samples.map((sample) => sample.latencyMs);
   const minLatency = Math.min(...latencies);
   const maxLatency = Math.max(...latencies);
-  const requestBody = JSON.stringify(evidence.methodology.probeRequest.body ?? {});
-  const curlCommand = `curl -s -o /dev/null -w "%{http_code} %{time_total}s" -X ${evidence.methodology.probeRequest.method} ${evidence.subject.endpoint} -H "Content-Type: application/json" -d '${requestBody}'`;
+  const curlCommand = receiptReplicationCommand(evidence);
   const badgeUrl = `${publicBase}/api/probe/agent-id-badge/${receipt.slug}`;
   const pageUrl = `${publicBase}/probe/agent-id/${receipt.slug}`;
   const badgeMarkdown = `[![DataBard Probe receipt](${badgeUrl})](${pageUrl})`;
@@ -64,6 +65,17 @@ export function AgentIdReceiptDetailView({
             : "Evidence hash verification failed. Do not anchor this artifact until the mismatch is resolved."}
         </div>
       </section>
+
+      <ProbeRequestHelper
+        presets={[{
+          service: receipt.service,
+          subjectUri: receipt.subjectUri,
+          subjectHash: receipt.subjectHash,
+        }]}
+        initialSubjectUri={receipt.subjectUri}
+        surface="receipt"
+        fixedSubject
+      />
 
       <section className="mt-8" aria-labelledby="measurement">
         <h2 id="measurement" className="flex items-center gap-2 text-sm font-semibold">
@@ -160,41 +172,12 @@ export function AgentIdReceiptDetailView({
         </div>
       </section>
 
-      <section className="mt-8 border border-[var(--accent)]/40 bg-[var(--accent)]/5 px-5 py-5" aria-labelledby="demand-signal">
-        <h2 id="demand-signal" className="flex items-center gap-2 text-sm font-semibold">
-          <PixelIcon name="wallet" size={14} className="text-[var(--accent)]" />
-          Agent ID demand signal
-        </h2>
-        <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-          If you hold a BNB Agent ID and genuinely want a fresher or deeper Probe measurement of this service, you can
-          record that demand with one zero-value <code>requestProbe</code> call. It is not a payment, approval, token
-          transfer, review, vote, or endorsement; the only cost is ordinary BNB network gas.
-        </p>
-        <ol className="mt-4 grid gap-3 text-xs leading-relaxed text-[var(--text-muted)] sm:grid-cols-3">
-          <li>
-            <span className="font-medium text-[var(--text)]">1 · Open Write Contract.</span>{" "}
-            <a href={PROBE_RECEIPT_REGISTRY_WRITE_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">Open the verified registry on BscScan ↗</a>
-            {" "}and connect the wallet that holds your Agent ID on BNB Smart Chain.
-          </li>
-          <li>
-            <span className="font-medium text-[var(--text)]">2 · Paste the exact subject.</span>
-            <div className="mt-2 break-all border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-[10px]">
-              subjectHash: {receipt.subjectHash}<br />
-              subjectUri: {receipt.subjectUri}
-            </div>
-          </li>
-          <li>
-            <span className="font-medium text-[var(--text)]">3 · Send value 0.</span> Confirm only if this is a real demand
-            signal you want recorded. DataBard does not reward or compensate these transactions.
-          </li>
-        </ol>
-      </section>
-
       <section className="mt-8" aria-labelledby="replicate">
         <h2 id="replicate" className="text-sm font-semibold">Replicate the interface check</h2>
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
           This is the exact read-only request shape used for the receipt. A different result is a finding and should be
-          reported with time, network location, and response evidence.
+          reported with time, network location, and response evidence. The endpoint is third-party data, even on an
+          anchored receipt. Review the destination before running the command and use an isolated, unprivileged environment.
         </p>
         <pre className="mt-3 overflow-x-auto border border-[var(--border)] bg-[var(--surface)] p-4 font-mono text-[11px] leading-relaxed text-[var(--text)]">{curlCommand}</pre>
       </section>
