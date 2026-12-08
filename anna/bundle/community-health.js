@@ -11,8 +11,42 @@
  * Built for the Expedite London community hackathon (Oct 22) as a Tier-0
  * zero-friction source; lives on as /community.
  */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const URL_RE = /^https?:\/\/[^\s]+$/i;
+const IDENTIFIER_HEADER_RE = /(^|[_\s-])id$|(^|[_\s-])(uuid|guid)([_\s-]|$)|^id$/i;
+const CAMEL_IDENTIFIER_RE = /[a-z]Id$|Uuid$|Guid$/;
+/** Lowercase, trim, and strip `mailto:` / angle brackets — the same
+ *  normalisation repair uses, duplicated here because the scorer is shared. */
+function normaliseEmailValue(value) {
+    return value.trim()
+        .replace(/^mailto:/i, "")
+        .replace(/^<+/, "")
+        .replace(/>+$/, "")
+        .trim()
+        .toLowerCase();
+}
+/** Parse only dates in explicit, plausible formats. JavaScript's Date is
+ *  deliberately permissive — it reads `M-101` as the year 101 — so member
+ *  identifiers must never be allowed through the date path. */
+function plausibleDateMs(value) {
+    const v = value.trim();
+    if (!v)
+        return null;
+    const explicit = [
+        /^\d{4}-\d{1,2}-\d{1,2}(?:[T\s]\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/,
+        /^\d{4}\/\d{1,2}\/\d{1,2}$/,
+        /^\d{1,2}\/\d{1,2}\/\d{4}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/,
+        /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{4}(?:\s+.*)?$/i,
+        /^\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{4}(?:\s+.*)?$/i,
+    ];
+    if (!explicit.some((re) => re.test(v)))
+        return null;
+    const t = new Date(v).getTime();
+    if (isNaN(t))
+        return null;
+    const year = new Date(t).getUTCFullYear();
+    return year >= 1900 && year <= 2100 ? t : null;
+}
 /** Minimal CSV parser: comma/semicolon/tab autodetect, quoted fields, CRLF. */
 export function parseCsv(text) {
     const sample = text.slice(0, 4000);
@@ -61,7 +95,7 @@ export function parseCsv(text) {
     const [header = [], ...data] = rows;
     return { header, rows: data };
 }
-function inferKind(values) {
+function inferKind(values, columnName = "") {
     const nonEmpty = values.filter((v) => v !== "");
     if (nonEmpty.length === 0)
         return "text";
@@ -71,9 +105,11 @@ function inferKind(values) {
         return "email";
     if (ratio((v) => URL_RE.test(v)) >= 0.7)
         return "url";
+    if (IDENTIFIER_HEADER_RE.test(columnName) || CAMEL_IDENTIFIER_RE.test(columnName))
+        return "text";
     if (ratio((v) => !isNaN(Number(v)) && v !== "") >= 0.8)
         return "number";
-    if (ratio((v) => !isNaN(new Date(v).getTime()) && /\d{4}|\/|-/.test(v)) >= 0.7)
+    if (ratio((v) => plausibleDateMs(v) !== null) >= 0.7)
         return "date";
     return "text";
 }
@@ -82,8 +118,8 @@ function latestDateMs(values) {
     for (const v of values) {
         if (!v)
             continue;
-        const t = new Date(v).getTime();
-        if (!isNaN(t) && t > 1_000_000_000_000 && (max === null || t > max))
+        const t = plausibleDateMs(v);
+        if (t !== null && (max === null || t > max))
             max = t;
     }
     return max;
@@ -94,7 +130,7 @@ export function analyzeCommunityData(header, rows) {
     const columns = header.map((name, i) => {
         const values = rows.map((r) => r[i] ?? "");
         const nonEmpty = values.filter((v) => v !== "");
-        const kind = inferKind(values);
+        const kind = inferKind(values, name);
         return {
             name: name || `column_${i + 1}`,
             kind,
@@ -116,9 +152,18 @@ export function analyzeCommunityData(header, rows) {
     else {
         checks.push({ id: "volume", name: "Enough data to assess", state: "pass", detail: `${rowCount} rows × ${columnCount} columns` });
     }
-    // 2. Identity: can you tell members apart?
+    // 2. Identity: can you tell members apart? Prefer an explicit name column;
+    // `member_id` is an identifier, never a person's name.
     const lower = header.map((h) => h.toLowerCase());
-    const nameCol = columns[lower.findIndex((h) => /(^|[^a-z])(name|member|first)/.test(h))];
+    const colAt = (i) => (i >= 0 ? columns[i] : undefined);
+    const exactNameIdx = lower.findIndex((h) => [
+        "name", "full name", "full_name", "display name", "display_name",
+        "contact name", "contact_name", "first name", "first_name", "first",
+    ].includes(h));
+    const idLike = (h) => /(^|[^a-z])id([^a-z]|$)/.test(h) || h.endsWith("_id");
+    const nameLikeIdx = lower.findIndex((h) => /(^|[^a-z])name([^a-z]|$)/.test(h) && !idLike(h));
+    const memberNameIdx = lower.findIndex((h) => /(^|[^a-z])(member|first)([^a-z]|$)/.test(h) && !idLike(h));
+    const nameCol = colAt(exactNameIdx) ?? colAt(nameLikeIdx) ?? colAt(memberNameIdx);
     const emailCols = columns.filter((c) => c.kind === "email" || /e-?mail/.test(c.name.toLowerCase()));
     const hasIdentity = Boolean(nameCol) || emailCols.length > 0;
     checks.push({
@@ -153,11 +198,29 @@ export function analyzeCommunityData(header, rows) {
         const idx = columns.indexOf(c);
         const seen = new Map();
         for (const r of rows) {
-            const v = (r[idx] ?? "").toLowerCase().trim();
+            const v = normaliseEmailValue(r[idx] ?? "");
             if (v)
                 seen.set(v, (seen.get(v) ?? 0) + 1);
         }
         dupCount += [...seen.values()].filter((n) => n > 1).reduce((n, c2) => n + c2 - 1, 0);
+    }
+    // Row-oriented duplicate collapse for the member-candidate estimate. The
+    // `duplicates` stat above is intentionally per-email-column evidence; a
+    // person estimate must not subtract the same row twice when two email
+    // columns both repeat. Rows sharing any normalised email value count as
+    // duplicate candidates once, and rows with no email are never collapsed.
+    let duplicateMemberRows = 0;
+    if (emailCols.length > 0) {
+        const seenKeys = new Set();
+        for (const r of rows) {
+            const keys = emailCols
+                .map((c) => normaliseEmailValue(r[columns.indexOf(c)] ?? ""))
+                .filter((v) => v);
+            if (keys.some((k) => seenKeys.has(k)))
+                duplicateMemberRows += 1;
+            for (const k of keys)
+                seenKeys.add(k);
+        }
     }
     checks.push({
         id: "duplicates", name: "No duplicate members",
@@ -169,21 +232,35 @@ export function analyzeCommunityData(header, rows) {
         findings.push(`${dupCount} duplicate email${dupCount === 1 ? "" : "s"} — your member count is overstated.`);
         actions.push("Merge duplicates before reporting membership numbers to sponsors.");
     }
-    // 5. Contactable (valid email format)
+    // 5. Contactable — separate row-level format quality from distinct
+    // normalised addresses. Rows are not people: duplicate rows may share one
+    // reachable contact, and email syntax still does not prove deliverability.
+    let rowsWithEmail = null;
     let validEmails = null;
     let invalidEmails = null;
+    let distinctValidEmails = null;
     if (emailCols.length > 0) {
         const c = emailCols[0];
         const idx = columns.indexOf(c);
         const vals = rows.map((r) => r[idx] ?? "").filter((v) => v !== "");
-        const invalid = vals.filter((v) => !EMAIL_RE.test(v)).length;
-        validEmails = vals.length - invalid;
+        // Format quality is measured on the value as pasted (trimmed); repairable
+        // forms such as `mailto:` are not silently counted as valid here. Distinct
+        // reachability then normalises case/punctuation wrappers only after the
+        // address itself has passed validation.
+        const validRaw = vals.filter((v) => EMAIL_RE.test(v.trim()));
+        const invalid = vals.length - validRaw.length;
+        rowsWithEmail = vals.length;
+        validEmails = validRaw.length;
         invalidEmails = invalid;
-        const validRate = vals.length > 0 ? Math.round(((vals.length - invalid) / vals.length) * 100) : 0;
+        distinctValidEmails = new Set(validRaw.map(normaliseEmailValue)).size;
+        const validRate = vals.length > 0 ? Math.round((validRaw.length / vals.length) * 100) : 0;
+        const distinctText = `${distinctValidEmails} distinct valid address${distinctValidEmails === 1 ? "" : "es"}`;
         checks.push({
             id: "contactable", name: "Emails are deliverable-shaped",
             state: validRate >= 95 ? "pass" : validRate >= 80 ? "partial" : "fail",
-            detail: invalid === 0 ? "all emails look valid" : `${invalid} of ${vals.length} emails look malformed (${validRate}% valid)`,
+            detail: invalid === 0
+                ? `${vals.length} rows have email; ${distinctText}`
+                : `${invalid} of ${vals.length} email rows look malformed (${validRate}% valid); ${distinctText}`,
         });
         if (validRate < 95) {
             deductions += Math.min(15, Math.round((95 - validRate) * 0.75));
@@ -234,8 +311,11 @@ export function analyzeCommunityData(header, rows) {
         score, label, rowCount, columnCount, checks, columns, findings, actions,
         stats: {
             duplicates: dupCount,
+            rowsWithEmail,
             validEmails,
             invalidEmails,
+            distinctValidEmails,
+            uniqueMemberCandidates: emailCols.length > 0 ? Math.max(0, rowCount - duplicateMemberRows) : null,
             completeness,
             hasEmailColumn: emailCols.length > 0,
         },

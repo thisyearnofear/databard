@@ -93,3 +93,49 @@ test("verdict: clean list gets the tended verdict", () => {
   assert.equal(r.score, 100);
   assert.equal(verdictFor(r).title, "A list someone tends to");
 });
+
+test("analyze: member ids are identifiers, not dates; explicit names win", () => {
+  const { header, rows } = parseCsv([
+    "member_id,name,email,joined_at",
+    "M-101,Ada,ada@example.org,2024-01-02",
+    "M-102,Ada Again,Ada@example.org,2024-01-03",
+    "M-103,Ben,ben@example.org,2024-01-04",
+    "M-104,No Email,,2024-01-05",
+  ].join("\n"));
+  const r = analyzeCommunityData(header, rows);
+  assert.equal(r.columns.find((c) => c.name === "member_id")?.kind, "text");
+  assert.equal(r.columns.find((c) => c.name === "joined_at")?.kind, "date");
+  const camel = analyzeCommunityData(["memberId", "email"], [["M-1", "a@example.org"], ["M-2", "b@example.org"]]);
+  assert.equal(camel.columns.find((c) => c.name === "memberId")?.kind, "text");
+  assert.match(r.checks.find((c) => c.id === "identity")?.detail ?? "", /name column "name"/);
+  assert.doesNotMatch(r.checks.find((c) => c.id === "identity")?.detail ?? "", /member_id/);
+});
+
+test("analyze: row-level email counts are separate from distinct contacts", () => {
+  const { header, rows } = parseCsv([
+    "member_id,name,email",
+    "M-101,Ada,ada@example.org",
+    "M-102,Ada Again,Ada@example.org",
+    "M-103,Ben,ben@example.org",
+    "M-104,No Email,",
+  ].join("\n"));
+  const r = analyzeCommunityData(header, rows);
+  assert.equal(r.stats?.rowsWithEmail, 3);
+  assert.equal(r.stats?.validEmails, 3);
+  assert.equal(r.stats?.distinctValidEmails, 2);
+  assert.match(r.checks.find((c) => c.id === "contactable")?.detail ?? "", /3 rows have email/);
+  assert.match(r.checks.find((c) => c.id === "contactable")?.detail ?? "", /2 distinct valid addresses/);
+});
+
+test("analyze: repairable wrappers are not counted as valid emails as pasted", () => {
+  const { header, rows } = parseCsv([
+    "name,email",
+    "Good,good@example.org",
+    "Mailto,mailto:good@example.org",
+    "Angle,<good@example.org>",
+  ].join("\n"));
+  const r = analyzeCommunityData(header, rows);
+  assert.equal(r.stats?.rowsWithEmail, 3);
+  assert.equal(r.stats?.validEmails, 1);
+  assert.equal(r.stats?.distinctValidEmails, 1);
+});

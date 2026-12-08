@@ -116,6 +116,9 @@ for (const sample of SAMPLES.filter((x) => !only || only.includes(x.key))) {
       narrated: Boolean(out?.narrated), dropped: out?.dropped ?? [], reading: out?.reading ?? null, error,
     };
     rows.push(row);
+    // Persist incrementally: a long matrix remains usable if a later model
+    // call fails or the process is stopped after the important runs finish.
+    if (args.json) writeFileSync(args.json, JSON.stringify(rows, null, 2));
     console.log(`${sample.key}/${purpose}/${tone} score=${payload.score} reviewItems=${rev.items.length} narrated=${row.narrated} calls=${row.calls} truncated=${row.truncated} dropped=${row.dropped.length}${error ? ` ERROR ${error}` : ""}`);
     for (const d of row.dropped) console.log(`   dropped ${d.field}: ${d.reason}`);
     if (row.reading) {

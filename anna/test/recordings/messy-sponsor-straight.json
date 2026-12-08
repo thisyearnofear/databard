@@ -1,6 +1,6 @@
 {
   "model": "Beam-1.0-501B-A23B",
-  "recordedAt": "2026-11-29T21:52:32.662Z",
+  "recordedAt": "2026-12-01T13:18:52.215Z",
   "sample": "messy",
   "purpose": "sponsor",
   "tone": "straight",
@@ -8,7 +8,7 @@
     {
       "content": {
         "type": "text",
-        "text": "{\"headline\": \"Member count is 9, not 10: one \\\"email\\\" is duplicated.\", \"verdict\": \"Healthy enough to report, but deduplicate \\\"email\\\" before quoting member count to a sponsor.\", \"claim\": \"You can report 9 unique members and 9 contactable members from 10 rows; 90% of cells are filled and the newest entry is 58 days old.\", \"risk\": \"Quoting 10 as members overstates the count by one duplicate \\\"email\\\"; one malformed \\\"email\\\" can bounce; \\\"notes\\\" is only 50% complete.\", \"steps\": [\"Deduplicate by \\\"email\\\" and report 9 unique members instead of 10.\", \"Correct or remove malformed \\\"email\\\" values before any sponsor send.\", \"Fill missing \\\"notes\\\" cells if the sponsor needs member context.\"], \"priority\": [{\"check\": \"No duplicate members\", \"why\": \"The duplicate \\\"email\\\" inflates the member count.\"}, {\"check\": \"Emails are deliverable-shaped\", \"why\": \"A malformed \\\"email\\\" can bounce if the sponsor contacts members.\"}, {\"check\": \"Fields filled in\", \"why\": \"\\\"notes\\\" is only half complete, leaving member records partly blank.\"}], \"decisions\": [{\"item\": \"group-1\", \"choice\": \"B\", \"why\": \"Row B is newer (80 days old) and has no empty cells, while row A is 108 days old and missing \\\"notes\\\".\"}]}"
+        "text": "{\"headline\":\"10 rows hold 9 candidate members and 8 distinct valid email contacts.\",\"verdict\":\"The list can be emailed, but the duplicate means sponsor-facing member counts are overstated.\",\"claim\":\"Report 9 unique member candidates from 10 rows; 9 rows have well-formed email and 8 distinct email contacts.\",\"risk\":\"Quoting 10 rows as members overstates membership by the duplicate; one malformed email also skews email counts and sends.\",\"steps\":[\"Merge duplicate rows in \\\"email\\\" before reporting membership numbers to sponsors.\",\"Fix or remove the malformed address in \\\"email\\\" before the next send.\"],\"priority\":[{\"check\":\"No duplicate members\",\"why\":\"The duplicate email inflates the member count reported to sponsors.\"},{\"check\":\"Emails are deliverable-shaped\",\"why\":\"A malformed address distorts email counts and bounces in sponsor sends.\"},{\"check\":\"Fields filled in\",\"why\":\"Incomplete \\\"notes\\\" cells reduce record completeness for sponsor reporting.\"}],\"decisions\":[{\"item\":\"group-1\",\"choice\":\"B\",\"why\":\"Row B is newer (82 days) and has both \\\"joined_at\\\" and \\\"notes\\\"; row A is older (110 days) and missing \\\"notes\\\".\"}]}"
       },
       "stopReason": "endTurn"
     }

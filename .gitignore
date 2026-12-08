@@ -67,3 +67,6 @@ data/exports/
 
 anna/node_modules/
 anna/.anna/dev-app.json
+
+anna/evidence/
+.perch/

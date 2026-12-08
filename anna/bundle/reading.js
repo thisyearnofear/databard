@@ -5,6 +5,7 @@
 
 import { unwrap } from "./session.js";
 import { verdictFor } from "./community-health.js";
+import { metricsForModelPayload, metricSemantics } from "./metrics.js";
 
 export const TONES = ["straight", "roast"];
 export const PURPOSES = ["sponsor", "send", "invite", "handover", "cleanup"];
@@ -93,10 +94,20 @@ export function reportPayload(report) {
     })),
     findings: [...report.findings],
     actions: [...report.actions],
+    // First-class semantic metric entries: value + unit + definition. The
+    // flat `derived` keys remain for audit/backward compatibility, but new
+    // prompts also carry the machine-readable meaning beside the numbers.
+    metrics: metricsForModelPayload(report),
+    metricSemantics: metricSemantics(),
     // Computed here, not by the model: the derived numbers a reading wants.
     derived: {
-      uniqueMembers: stats.hasEmailColumn ? report.rowCount - (stats.duplicates ?? 0) : null,
-      contactable: stats.hasEmailColumn ? (stats.validEmails ?? null) : null,
+      // Rows are not contacts. `validEmailRows` is format quality at row
+      // level; `distinctValidEmailContacts` is the number of normalised
+      // addresses after duplicate collapse. Neither proves deliverability.
+      uniqueMemberCandidates: stats.hasEmailColumn ? (stats.uniqueMemberCandidates ?? report.rowCount - (stats.duplicates ?? 0)) : null,
+      rowsWithEmail: stats.hasEmailColumn ? (stats.rowsWithEmail ?? null) : null,
+      validEmailRows: stats.hasEmailColumn ? (stats.validEmails ?? null) : null,
+      distinctValidEmailContacts: stats.hasEmailColumn ? (stats.distinctValidEmails ?? null) : null,
       emptyCellsPercent: stats.completeness != null ? 100 - stats.completeness : null,
     },
   };
@@ -127,6 +138,8 @@ export function buildReadingPrompt(payload, tone, purpose) {
     ``,
     `Rules:`,
     `- Use only numbers that appear in the report above.`,
+    `- Contact counts are exact and their definitions are in "metricSemantics" beside the values in "metrics": "rowsWithEmail" counts rows with any nonblank value in the primary email column, "validEmailRows" counts rows whose primary-email value is well-formed, and "distinctValidEmailContacts" counts unique normalised well-formed primary-email addresses. Never call a row-level count "unique contacts"; duplicates mean rows are not people. "uniqueMemberCandidates" is a row-count estimate after duplicate collapse, not a verified count of people. Email format does not prove deliverability.`,
+    `- When mentioning those concepts, attach the number to the exact concept in plain words: "N rows have email", "N rows have well-formed email", "N distinct email contacts", or "N unique member candidates". Do not use "contactable", and do not call members or contacts reachable/deliverable/verified people.`,
     `- Refer to a column only by its exact name, in double quotes.`,
     `- No emoji, no email addresses, no URLs.`,
     `- Do not invent facts about the community that the report does not contain (no guesses about why data is missing).`,
@@ -220,13 +233,65 @@ export function parseReading(text) {
   };
 }
 
-function stringViolations(s, allowedFigures, allowedNames) {
+
+/** Contact/member claims need more than numeric grounding: a figure can be
+ *  present in the report and still be attached to the wrong concept. Check
+ *  the clause carrying the claim against the exact derived metric, and ban
+ *  the ambiguous vocabulary that caused the row-vs-contact defect. */
+function contactSemanticViolations(text, payload) {
+  const d = payload?.derived ?? {};
+  if (d.rowsWithEmail == null && d.validEmailRows == null && d.distinctValidEmailContacts == null) return [];
+  const reasons = [];
+  const clauses = String(text ?? "").split(/[.!?;\n]+/).filter((c) => c.trim());
+  const hasFig = (clause, n) => n != null && figures(clause).includes(String(n));
+  const distinctRe = /\b(?:distinct|unique)\s+(?:normalised\s+|normalized\s+)?(?:valid\s+|well-formed\s+)?(?:email\s+)?(?:contacts?|addresses?)\b/i;
+  const rowsWithRe = /\b(?:rows?|records?|entries)\s+(?:with|containing|that\s+have|have)\s+(?:a\s+|an\s+)?(?:nonblank\s+|valid\s+|well-formed\s+)?emails?\b/i;
+  const emailRowsRe = /\b(?:nonblank\s+|valid\s+|well-formed\s+)?emails?\s+(?:rows?|records?|entries)\b/i;
+  const uniqueMemberRe = /\b(?:distinct|unique)\s+(?:members?|people|persons?)\b/i;
+
+  for (const clause of clauses) {
+    if (/\bcontactable\b/i.test(clause)) {
+      reasons.push('uses ambiguous "contactable" vocabulary; say rows with well-formed email or distinct email contacts');
+    }
+
+    if (distinctRe.test(clause)) {
+      if (!hasFig(clause, d.distinctValidEmailContacts)) {
+        reasons.push(`distinct-contact claim must use exactly ${d.distinctValidEmailContacts}`);
+      }
+    }
+
+    if (rowsWithRe.test(clause) || emailRowsRe.test(clause)) {
+      const validish = /\b(?:valid|well-formed|well formed|deliverable-shaped)\b/i.test(clause);
+      const expected = validish ? d.validEmailRows : d.rowsWithEmail;
+      const label = validish ? "valid-email-row" : "row-with-email";
+      if (!hasFig(clause, expected)) {
+        reasons.push(`${label} claim must use exactly ${expected}`);
+      }
+    }
+
+    if (uniqueMemberRe.test(clause)) {
+      if (!/\b(?:candidates?|estimate|estimated|row-count)\b/i.test(clause)) {
+        reasons.push('unique member/people claims must be qualified as estimates or candidates');
+      } else if (!hasFig(clause, d.uniqueMemberCandidates)) {
+        reasons.push(`unique-member-candidate claim must use exactly ${d.uniqueMemberCandidates}`);
+      }
+    }
+
+    if (/\b(?:reachable|deliverable)\s+(?:members?|people|persons?|contacts?)\b/i.test(clause)) {
+      reasons.push("email format does not prove people are reachable or deliverable");
+    }
+  }
+  return [...new Set(reasons)];
+}
+
+function stringViolations(s, allowedFigures, allowedNames, payload = null) {
   const reasons = [];
   if (EMAIL.test(s)) reasons.push("contains an email address");
   if (URL_RE.test(s)) reasons.push("contains a URL");
   if (EMOJI.test(s)) reasons.push("contains an emoji");
   const bad = figures(s).filter((f) => !allowedFigures.has(f));
   if (bad.length) reasons.push(`figure not in the report: ${bad.join(", ")}`);
+  if (payload) reasons.push(...contactSemanticViolations(s, payload));
   for (const m of s.matchAll(QUOTED)) {
     if (!allowedNames.has(m[1])) reasons.push(`quoted name not in the report: "${m[1]}"`);
   }
@@ -249,7 +314,7 @@ export function auditReading(reading, payload) {
   ]);
   const dropped = [];
   const keep = (field, s) => {
-    const reasons = stringViolations(s, allowedFigures, allowedNames);
+    const reasons = stringViolations(s, allowedFigures, allowedNames, payload);
     if (reasons.length) {
       dropped.push({ field, reason: reasons.join("; ") });
       return null;
@@ -258,7 +323,7 @@ export function auditReading(reading, payload) {
   };
 
   let headline = reading.headline;
-  const hReasons = stringViolations(headline, allowedFigures, allowedNames);
+  const hReasons = stringViolations(headline, allowedFigures, allowedNames, payload);
   // A headline may not just restate the deterministic verdict: the label
   // word, or the score figure next to the word "score", fails it too.
   const labelRe = new RegExp(`\\b${payload.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
@@ -277,7 +342,7 @@ export function auditReading(reading, payload) {
   // label it is meant to weigh against the purpose.
   let verdict = reading.verdict;
   if (verdict != null) {
-    const vReasons = stringViolations(verdict, allowedFigures, allowedNames);
+    const vReasons = stringViolations(verdict, allowedFigures, allowedNames, payload);
     if (vReasons.length === 0 && restates(verdict)) vReasons.push("restates the score or the label");
     if (vReasons.length) {
       dropped.push({ field: "verdict", reason: vReasons.join("; ") });
@@ -299,7 +364,7 @@ export function auditReading(reading, payload) {
       dropped.push({ field: "priority", reason: `unknown check: "${p.check}"` });
       continue;
     }
-    const reasons = stringViolations(p.why, allowedFigures, allowedNames);
+    const reasons = stringViolations(p.why, allowedFigures, allowedNames, payload);
     if (reasons.length) {
       dropped.push({ field: "priority", reason: reasons.join("; ") });
       continue;
@@ -344,7 +409,7 @@ export function auditReading(reading, payload) {
       dropped.push({ field: "decisions", reason: `choice "${d.choice}" not allowed for ${d.item}` });
       continue;
     }
-    const reasons = stringViolations(d.why, allowedFigures, reviewNames);
+    const reasons = stringViolations(d.why, allowedFigures, reviewNames, payload);
     if (reasons.length) {
       dropped.push({ field: "decisions", reason: reasons.join("; ") });
       continue;

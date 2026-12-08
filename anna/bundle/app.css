@@ -120,6 +120,17 @@ main {
   to { opacity: 1; transform: none; }
 }
 
+#sheet-name {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 8px;
+  padding: 10px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.sheet-hint { margin: 5px 0 14px; }
 #csv-input {
   display: block; width: 100%; margin-top: 8px;
   padding: 10px;
@@ -347,6 +358,16 @@ button.textlink, .textlink {
 .diff-table td.col-name { color: var(--text); font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
 .diff-table td.pick { color: var(--text); }
 .review-more { font-size: 12px; color: var(--text-muted); margin: 8px 0 0; }
+.review-impact { margin: 0 0 10px; font-size: 12.5px; color: var(--text); }
+.review-conflict {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+.review-conflict p { margin: 0 0 8px; font-size: 12.5px; color: var(--text); }
+.review-confirm { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text); }
+.review-confirm input { margin-top: 2px; }
 .review-block .row-actions { margin-top: 12px; }
 #review-status { margin: 10px 0 0; }
 
@@ -409,3 +430,48 @@ ul.plain li { margin-bottom: 4px; }
 @media (prefers-contrast: more) {
   :root { --text-muted: var(--text); }
 }
+
+/* trusted metric strip — the exact meaning rides with every number */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 9px 0 4px;
+}
+.metric-card {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 4px;
+}
+.metric-card.contact-level { border-left: 2px solid var(--accent); }
+.metric-card.row-level { border-left: 2px solid var(--warning); }
+.metric-value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.05;
+  color: var(--text);
+}
+.metric-label {
+  display: block;
+  margin-top: 2px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.metric-definition {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+@media (max-width: 430px) {
+  .metric-grid { grid-template-columns: 1fr; }
+}
+.sheet-status { margin: 5px 0 2px; color: var(--text); }
+.comparison-warning { border-left: 2px solid var(--warning); }

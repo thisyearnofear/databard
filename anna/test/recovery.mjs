@@ -33,6 +33,8 @@ test("a well-formed checkpoint validates; bad envelopes are corrupt", () => {
   assert.ok(validateCheckpoint(cp({ purpose: "vibes" })).corrupt);
   assert.ok(validateCheckpoint(cp({ payload: { ...payload, score: "high" } })).corrupt);
   assert.ok(validateCheckpoint(cp({ payload: { ...payload, columns: [{ name: "x", samples: ["a@b.co"] }] } })).corrupt);
+  assert.ok(validateCheckpoint(cp({ sheet: { name: "London list", key: "london list" } })).checkpoint);
+  assert.ok(validateCheckpoint(cp({ sheet: { name: "London list" } })).corrupt);
 });
 
 test("the checkpoint carries the payload only — no rows, no samples", async () => {

@@ -49,6 +49,9 @@ function validateShape(raw) {
   if (!TONES.includes(raw.tone)) return { corrupt: "bad tone" };
   if (!PURPOSES.includes(raw.purpose)) return { corrupt: "bad purpose" };
   if (!validPayload(raw.payload)) return { corrupt: "bad payload" };
+  if (raw.sheet != null && (!isObj(raw.sheet) || !str(raw.sheet.name, 80) || !str(raw.sheet.key, 80))) {
+    return { corrupt: "bad sheet identity" };
+  }
   return { checkpoint: raw };
 }
 

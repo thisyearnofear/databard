@@ -53,3 +53,52 @@ test("the three samples land in three different places", () => {
   assert.ok(scores[1] > scores[0], "healthy beats messy");
   assert.ok(scores[0] > scores[2] || scores[1] > scores[2], "stale scores worst");
 });
+
+test("member ids do not infer as dates, and an explicit name column wins", () => {
+  const csv = [
+    "member_id,name,email,joined_at",
+    "M-101,Ada Lovelace,ada@example.org,2024-01-02",
+    "M-102,Ada Lovelace,Ada@example.org,2024-01-03",
+    "M-103,Ben Bitdiddle,ben@example.org,2024-01-04",
+    "M-104,No Email,,2024-01-05",
+  ].join("\n");
+  const { header, rows } = parseCsv(csv);
+  const report = analyzeCommunityData(header, rows);
+  const kinds = Object.fromEntries(report.columns.map((c) => [c.name, c.kind]));
+  assert.equal(kinds.member_id, "text");
+  assert.equal(kinds.joined_at, "date");
+  const camel = analyzeCommunityData(["memberId", "email"], [["M-1", "a@example.org"], ["M-2", "b@example.org"]]);
+  assert.equal(camel.columns.find((c) => c.name === "memberId")?.kind, "text");
+  assert.match(report.checks.find((c) => c.id === "identity")?.detail ?? "", /name column "name"/);
+  assert.doesNotMatch(report.checks.find((c) => c.id === "identity")?.detail ?? "", /member_id/);
+});
+
+test("contact metrics separate rows from distinct normalised email contacts", () => {
+  const csv = [
+    "member_id,name,email",
+    "M-101,Ada,ada@example.org",
+    "M-102,Ada Again,Ada@example.org",
+    "M-103,Ben,ben@example.org",
+    "M-104,No Email,",
+  ].join("\n");
+  const { header, rows } = parseCsv(csv);
+  const report = analyzeCommunityData(header, rows);
+  assert.equal(report.stats.rowsWithEmail, 3);
+  assert.equal(report.stats.validEmails, 3);
+  assert.equal(report.stats.distinctValidEmails, 2);
+  assert.match(report.checks.find((c) => c.id === "contactable")?.detail ?? "", /3 rows have email/);
+  assert.match(report.checks.find((c) => c.id === "contactable")?.detail ?? "", /2 distinct valid addresses/);
+});
+
+test("repairable email wrappers are not counted valid as pasted", () => {
+  const { header, rows } = parseCsv([
+    "name,email",
+    "Good,good@example.org",
+    "Mailto,mailto:good@example.org",
+    "Angle,<good@example.org>",
+  ].join("\n"));
+  const report = analyzeCommunityData(header, rows);
+  assert.equal(report.stats.rowsWithEmail, 3);
+  assert.equal(report.stats.validEmails, 1);
+  assert.equal(report.stats.distinctValidEmails, 1);
+});

@@ -10,8 +10,9 @@ import {
   SAMPLES,
 } from "./community-health.js";
 import { reportPayload, readReport, TONES, PURPOSES, PURPOSE_LABELS, quotaMessage } from "./reading.js";
+import { visibleMetrics } from "./metrics.js";
 import { planRepair, toCsv } from "./repair.js";
-import { planReview, maskedReviewPayload, suggest, applyDecisions } from "./groups.js";
+import { planReview, maskedReviewPayload, suggest, applyDecisions, decisionConflicts, decisionImpact, buildApplyReceipt } from "./groups.js";
 import { snapshotOf, diffSnapshots } from "./compare.js";
 import {
   readActiveTask,
@@ -51,6 +52,9 @@ const els = {
   },
   csv: $("csv-input"),
   file: $("file-input"),
+  sheetName: $("sheet-name"),
+  sheetNameHistory: $("sheet-name-history"),
+  sheetNameStatus: $("sheet-name-status"),
   samples: $("sample-buttons"),
   inputError: $("input-error"),
   toneStraight: $("tone-straight"),
@@ -72,6 +76,10 @@ const els = {
   btnReviewAcceptAll: $("btn-review-accept-all"),
   btnReviewApply: $("btn-review-apply"),
   reviewStatus: $("review-status"),
+  reviewImpact: $("review-impact"),
+  reviewConflict: $("review-conflict"),
+  reviewConflictText: $("review-conflict-text"),
+  reviewConflictConfirm: $("review-conflict-confirm"),
   repairBlock: $("repair-block"),
   repairSummary: $("repair-summary"),
   repairChanges: $("repair-changes"),
@@ -100,12 +108,13 @@ let cleanCsv = null; // cleaned copy of the sheet in this session only
 let cleanKey = null; // record.at the cleaned copy belongs to
 let lastRecord = null;
 let pendingRecord = null;
+let historyCache = [];
 // The review queue lives in this session only — the rows it indexes never
 // reach Anna storage, so a closed window loses the queue (the applied change
 // log is already saved in the record) and nothing else.
 let repairPlan = null; // planRepair output: header + auto-cleaned rows
 let review = null; // planReview output over repairPlan.rows
-let reviewState = null; // { decisions: { itemId: choice } }
+let reviewState = null; // { decisions: { itemId: choice }, allowConflicts: boolean }
 const MAX_QUEUE_SHOWN = 20;
 
 function showScreen(name) {
@@ -242,8 +251,8 @@ function offerResume(cp) {
   els.resumeBanner.hidden = false;
   els.btnResume.onclick = () => {
     els.resumeBanner.hidden = true;
-    lastContext = { payload: cp.payload, tone: cp.tone, purpose: cp.purpose };
-    runReading(cp.payload, cp.tone, cp.purpose);
+    lastContext = { payload: cp.payload, tone: cp.tone, purpose: cp.purpose, sheet: cp.sheet ?? null };
+    runReading(cp.payload, cp.tone, cp.purpose, null, null, cp.sheet ?? null);
   };
   els.btnStartOver.onclick = async () => {
     els.resumeBanner.hidden = true;
@@ -283,14 +292,62 @@ function inputError(msg) {
   els.inputError.hidden = !msg;
 }
 
+function sheetIdentityFromInput() {
+  const name = (els.sheetName.value ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return name ? { name, key: name.normalize("NFKC").toLowerCase() } : null;
+}
+
+
+function updateSheetNameStatus(records = []) {
+  const sheet = sheetIdentityFromInput();
+  if (!els.sheetNameStatus) return;
+  if (!sheet) {
+    els.sheetNameStatus.textContent = "No nickname — this check is saved without comparisons.";
+    return;
+  }
+  const existing = records.find((r) => r?.sheet?.key === sheet.key);
+  if (existing) {
+    const days = Math.max(0, Math.round((Date.now() - (existing.at ?? 0)) / 86_400_000));
+    els.sheetNameStatus.textContent = `Matches saved list “${existing.sheet.name}” — this run can compare against the check from ${days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`}.`;
+  } else {
+    els.sheetNameStatus.textContent = "New list nickname — this becomes the comparison baseline; it will not compare today.";
+  }
+}
+
+function updateSheetNameHistory(records = []) {
+  if (!els.sheetNameHistory) return;
+  const seen = new Set();
+  els.sheetNameHistory.replaceChildren();
+  for (const record of records) {
+    const name = record?.sheet?.name;
+    const key = record?.sheet?.key;
+    if (!name || !key || seen.has(key)) continue;
+    seen.add(key);
+    const option = document.createElement("option");
+    option.value = name;
+    els.sheetNameHistory.append(option);
+  }
+  updateSheetNameStatus(records);
+}
+
+function columnOverlapRatio(a, b) {
+  const aa = new Set((a ?? []).map((c) => c.name));
+  const bb = new Set((b ?? []).map((c) => c.name));
+  if (!aa.size && !bb.size) return 1;
+  const union = new Set([...aa, ...bb]);
+  const shared = [...aa].filter((name) => bb.has(name)).length;
+  return shared / union.size;
+}
+
 function wire() {
   els.startupRetry.onclick = () => boot();
+  els.sheetName.addEventListener("input", () => updateSheetNameStatus(historyCache));
   els.toneStraight.onclick = () => setTone("straight");
   els.toneRoast.onclick = () => setTone("roast");
   for (const b of els.purposeBtns) b.onclick = () => setPurpose(b.dataset.purpose);
   els.btnAgain.onclick = () => showScreen("input");
   els.btnReadingRetry.onclick = () => {
-    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair, lastContext.review);
+    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair, lastContext.review, lastContext.sheet ?? null);
   };
   els.btnCancelRun.onclick = () => { activeRunId = null; showScreen("input"); };
   els.btnSaveRetry.onclick = async () => {
@@ -303,7 +360,7 @@ function wire() {
   };
   els.btnErrorHome.onclick = () => showScreen("input");
   els.btnErrorRetry.onclick = () => {
-    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair, lastContext.review);
+    if (lastContext) runReading(lastContext.payload, lastContext.tone, lastContext.purpose, lastContext.repair, lastContext.review, lastContext.sheet ?? null);
     else showScreen("input");
   };
   els.btnLast.onclick = () => { if (lastRecord) renderResult(lastRecord, false); };
@@ -311,6 +368,16 @@ function wire() {
   els.btnRepairDownload.onclick = downloadCleanCsv;
   els.btnReviewAcceptAll.onclick = onAcceptAllSuggestions;
   els.btnReviewApply.onclick = () => onApplyDecisions();
+  els.reviewConflictConfirm.onchange = () => {
+    if (!reviewState) return;
+    reviewState.allowConflicts = els.reviewConflictConfirm.checked;
+    if (reviewState.allowConflicts) {
+      els.reviewStatus.hidden = false;
+      els.reviewStatus.textContent = "Whole-group deletion explicitly confirmed — press Apply to merge.";
+    } else {
+      els.reviewStatus.hidden = true;
+    }
+  };
   els.btnCopy.onclick = () => {
     if (!currentResult) return;
     navigator.clipboard?.writeText(resultAsText(currentResult)).then(
@@ -364,6 +431,7 @@ function wire() {
       inputError("Pick what the list is for first — the reading is written for that purpose.");
       return;
     }
+    const sheet = sheetIdentityFromInput();
     const report = analyzeCommunityData(header, rows);
     const payload = reportPayload(report);
     const repair = planRepair(header, rows);
@@ -371,14 +439,14 @@ function wire() {
     // an email but disagree, and rows expired past a year — a person decides.
     const dateCols = report.columns.filter((c) => c.kind === "date").map((c) => c.name);
     const rev = planReview(repair.header, repair.rows, dateCols);
-    lastContext = { payload, tone, purpose, repair, review: rev, dateCols };
-    runReading(payload, tone, purpose, repair, rev);
+    lastContext = { payload, tone, purpose, repair, review: rev, dateCols, sheet };
+    runReading(payload, tone, purpose, repair, rev, sheet);
   };
 }
 
 // ── run ─────────────────────────────────────────────────────────────────
 
-async function runReading(payload, runTone, runPurpose, repair = null, rev = null) {
+async function runReading(payload, runTone, runPurpose, repair = null, rev = null, sheet = null) {
   const runId = `run-${Date.now()}`;
   activeRunId = runId;
   els.feed.replaceChildren();
@@ -392,7 +460,7 @@ async function runReading(payload, runTone, runPurpose, repair = null, rev = nul
   // shipping first-occurrence-wins merges.
   repairPlan = repair ?? null;
   review = rev ?? null;
-  reviewState = review && review.items.length ? { decisions: {} } : null;
+  reviewState = review && review.items.length ? { decisions: {}, allowConflicts: false } : null;
   const pendingReview = Boolean(reviewState);
   cleanCsv = pendingReview ? null : repair?.csv ?? null;
   cleanKey = null;
@@ -409,7 +477,7 @@ async function runReading(payload, runTone, runPurpose, repair = null, rev = nul
       }
     : null;
   if (pendingReview) {
-    feed("review", `${review.items.length} record${review.items.length === 1 ? "" : "s"} need your call before export`);
+    feed("review", `${review.items.length} record${review.items.length === 1 ? "" : "s"} need${review.items.length === 1 ? "s" : ""} your call before export`);
   }
 
   // Compare with the previous saved check of the same sheet. The diff is
@@ -418,10 +486,19 @@ async function runReading(payload, runTone, runPurpose, repair = null, rev = nul
   // yields no diff rather than a meaningless one. The masked review facts
   // ride the same way: the model reasons over labels and day counts, never
   // over a member's values.
-  const prev = await readLastReading(anna).catch(() => null);
-  const since = prev?.payload
-    ? diffSnapshots(snapshotOf(prev.payload, prev.at), snapshotOf(payload))
+  const history = sheet?.key ? await listReadings(anna, 20).catch(() => []) : [];
+  const prev = sheet?.key ? history.find((r) => r?.sheet?.key === sheet.key) : null;
+  const baseSince = prev?.payload
+    ? diffSnapshots(
+        snapshotOf(prev.payload, prev.at, prev.sheet),
+        snapshotOf(payload, Date.now(), sheet),
+      )
     : null;
+  const shapeOverlap = prev?.payload ? columnOverlapRatio(prev.payload.columns, payload.columns) : 1;
+  const shapeWarning = prev?.payload && shapeOverlap < 0.7
+    ? "The column set changed materially since the last check of this nickname — treat movement cautiously."
+    : null;
+  const since = baseSince ? { ...baseSince, shapeWarning } : null;
   const masked = pendingReview ? maskedReviewPayload(review) : null;
   const modelPayload = {
     ...payload,
@@ -432,10 +509,13 @@ async function runReading(payload, runTone, runPurpose, repair = null, rev = nul
     feed("since", since.changed
       ? `${since.entries.length} change${since.entries.length === 1 ? "" : "s"} since your check ${sinceAgo(since.days)}`
       : `same sheet as your check ${sinceAgo(since.days)} — nothing moved`);
+  } else if (!sheet?.key) {
+    feed("since", "no list nickname — comparison skipped");
   }
+  if (shapeWarning) feed("since", shapeWarning);
 
   try {
-    await writeCheckpoint(anna, { v: 1, id: runId, stage: "reading", tone: runTone, purpose: runPurpose, payload }).catch(() => {});
+    await writeCheckpoint(anna, { v: 1, id: runId, stage: "reading", tone: runTone, purpose: runPurpose, payload, sheet }).catch(() => {});
     feed("drafting", `asking the model for a reading for ${PURPOSE_LABELS[runPurpose] ?? "this purpose"}`);
     const out = await readReport(anna, modelPayload, runTone, runPurpose);
     if (activeRunId !== runId) return;
@@ -449,6 +529,7 @@ async function runReading(payload, runTone, runPurpose, repair = null, rev = nul
       at: Date.now(),
       repair: repairSummary,
       sinceLast: since,
+      sheet,
     };
     cleanKey = record.at;
     try {
@@ -472,7 +553,7 @@ async function runReading(payload, runTone, runPurpose, repair = null, rev = nul
     if (quota) {
       // the deterministic report is the honest result — show it with the
       // quota numbers and a Retry instead of an error screen
-      const record = { payload, reading: null, narrated: false, tone: runTone, purpose: runPurpose, at: Date.now(), quotaNote: quota, repair: repairSummary, sinceLast: since };
+      const record = { payload, reading: null, narrated: false, tone: runTone, purpose: runPurpose, at: Date.now(), quotaNote: quota, repair: repairSummary, sinceLast: since, sheet };
       currentResult = record;
       renderResult(record);
       return;
@@ -501,6 +582,32 @@ function el(tag, cls, text) {
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
+}
+
+
+/** The exact counts are deterministic trust copy, not model output. Each
+ *  card carries the unit and definition beside the number so a row count can
+ *  never visually masquerade as people or contacts. */
+function renderMetricTrust(payload) {
+  const metrics = visibleMetrics(payload);
+  if (!metrics.length) return;
+  els.doc.append(el("hr", "rule"));
+  els.doc.append(el("span", "kicker", "Trusted counts — exact meanings"));
+  const grid = el("div", "metric-grid");
+  for (const m of metrics) {
+    const contactLevel = m.scope === "contact" || m.scope === "candidate" || (!m.scope && !m.rowLevel);
+    const card = el("div", `metric-card${contactLevel ? " contact-level" : " row-level"}`);
+    card.title = m.definition;
+    const value = el("span", "metric-value", String(m.value));
+    value.title = `${m.display ?? m.label} — ${m.definition}`;
+    card.append(
+      value,
+      el("span", "metric-label", m.label),
+      el("span", "metric-definition", m.definition),
+    );
+    grid.append(card);
+  }
+  els.doc.append(grid);
 }
 
 function renderResult(record, live = true) {
@@ -550,6 +657,7 @@ function renderResult(record, live = true) {
     els.doc.append(el("p", "unnarrated", record.quotaNote ?? "The reading could not be checked against your numbers, so it is not shown."));
   }
 
+  renderMetricTrust(payload);
   renderSince(record);
 
   // deterministic checks + columns sit below as the evidence
@@ -633,12 +741,56 @@ function reviewChoiceButtons(item, current, onChange) {
     b.dataset.choice = value;
     b.onclick = () => {
       reviewState.decisions[item.id] = value;
+      reviewState.allowConflicts = false;
+      els.reviewConflictConfirm.checked = false;
       for (const other of wrap.children) other.classList.toggle("on", other.dataset.choice === value);
       onChange?.();
     };
     wrap.append(b);
   }
   return wrap;
+}
+
+
+/** A row-count preview of the exact merge the current choices would perform.
+ *  Counts only, never values — the user sees the consequence before Apply. */
+function updateReviewImpact() {
+  if (!review || !reviewState || !repairPlan) return null;
+  const impact = decisionImpact(review, repairPlan.rows.length, reviewState.decisions);
+  const rows = (n) => `${n} row${n === 1 ? "" : "s"}`;
+  let text = `Impact before Apply: ${rows(impact.startRows)} → ${rows(impact.finalRows)}. `;
+  if (impact.removedRows === 0) {
+    text += "No rows removed.";
+  } else {
+    const parts = [];
+    if (impact.duplicateDecisionRows) parts.push(`${rows(impact.duplicateDecisionRows)} selected by duplicate decisions`);
+    if (impact.expiredDecisionRows) parts.push(`${rows(impact.expiredDecisionRows)} selected by expiry decisions`);
+    if (impact.overlapRows) parts.push(`${rows(impact.overlapRows)} selected by both, counted once`);
+    text += `${rows(impact.removedRows)} removed — ${parts.join("; ")}.`;
+  }
+  if (impact.conflicts.length) {
+    text += ` This includes removal of every row in ${impact.conflicts.length === 1 ? "a duplicate group" : `${impact.conflicts.length} duplicate groups`}.`;
+  }
+  els.reviewImpact.textContent = text;
+  return impact;
+}
+
+/** Show the cross-item wipe warning for the current choices. The user may
+ *  still perform the deletion, but only after an explicit checkbox — never
+ *  by accident from two independently reasonable-looking cards. */
+function updateReviewConflict() {
+  if (!review || !reviewState) return [];
+  updateReviewImpact();
+  const conflicts = decisionConflicts(review, reviewState.decisions);
+  els.reviewConflict.hidden = conflicts.length === 0;
+  if (conflicts.length > 0) {
+    els.reviewConflictText.textContent = conflicts.map((c) => c.message).join(" ");
+    els.reviewConflictConfirm.checked = Boolean(reviewState.allowConflicts);
+  } else {
+    reviewState.allowConflicts = false;
+    els.reviewConflictConfirm.checked = false;
+  }
+  return conflicts;
 }
 
 /** The queue: why each record is flagged, the masked facts behind the
@@ -653,10 +805,22 @@ function renderReview(record, live = true) {
   if (!items.length) return;
 
   els.reviewSummary.textContent =
-    `${items.length} record${items.length === 1 ? "" : "s"} need your call — nothing is merged until you confirm.`;
+    `${items.length} record${items.length === 1 ? "" : "s"} need${items.length === 1 ? "s" : ""} your call — nothing is merged until you confirm.`;
   els.reviewQueue.replaceChildren();
 
   const shown = items.slice(0, MAX_QUEUE_SHOWN);
+
+  // Apply is the bulk confirmation for the whole queue, including rows beyond
+  // the visible card cap. Initialise every item's choice up front so the
+  // receipt's confirmed-decision count means the same thing as the Apply
+  // button's decision count. Hidden overflow items use the deterministic rule
+  // rather than a model pick the user has not inspected.
+  for (const item of items) {
+    if (!Object.prototype.hasOwnProperty.call(reviewState.decisions, item.id)) {
+      const visible = shown.includes(item);
+      reviewState.decisions[item.id] = (visible ? modelDecisionFor(record, item)?.choice : null) ?? suggest(item).choice;
+    }
+  }
   for (const item of shown) {
     const card = el("div", "review-card");
     const head = el("p", "review-card-head");
@@ -714,10 +878,11 @@ function renderReview(record, live = true) {
     );
     card.append(why);
 
-    reviewState.decisions[item.id] = choice;
-    card.append(reviewChoiceButtons(item, choice, () => {
+    reviewState.decisions[item.id] ??= choice;
+    card.append(reviewChoiceButtons(item, reviewState.decisions[item.id], () => {
       els.reviewStatus.hidden = false;
       els.reviewStatus.textContent = "Choice changed — press Apply to merge.";
+      updateReviewConflict();
     }));
     els.reviewQueue.append(card);
   }
@@ -727,10 +892,13 @@ function renderReview(record, live = true) {
       `+${items.length - shown.length} more — Apply covers them with the same rule.`));
   }
   els.btnReviewApply.textContent = `Apply ${items.length} decision${items.length === 1 ? "" : "s"}`;
+  updateReviewConflict();
 }
 
 function onAcceptAllSuggestions() {
   if (!review) return;
+  reviewState.allowConflicts = false;
+  els.reviewConflictConfirm.checked = false;
   for (const item of review.items) reviewState.decisions[item.id] = suggest(item).choice;
   for (const b of els.reviewQueue.querySelectorAll(".review-choice")) {
     b.classList.remove("on");
@@ -745,6 +913,17 @@ function onAcceptAllSuggestions() {
   }
   els.reviewStatus.hidden = false;
   els.reviewStatus.textContent = "All suggestions accepted — press Apply to merge.";
+  updateReviewConflict();
+}
+
+
+async function sha256Hex(text) {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
 }
 
 /** Confirm → merge → the cleaned copy unlocks. The applied change log
@@ -753,10 +932,23 @@ function onAcceptAllSuggestions() {
 async function onApplyDecisions() {
   if (!review || !repairPlan || !currentResult || !reviewState) return;
   const record = currentResult;
+  const allowConflicts = Boolean(reviewState.allowConflicts && els.reviewConflictConfirm.checked);
   const autoChanges = repairPlan.changes.filter((c) => c.kind !== "review");
-  const out = applyDecisions(review, repairPlan.rows, reviewState.decisions, autoChanges);
+  const out = applyDecisions(review, repairPlan.rows, reviewState.decisions, autoChanges, { allowConflicts });
+  if (out.blocked) {
+    updateReviewConflict();
+    els.reviewStatus.hidden = false;
+    els.reviewStatus.textContent = "These choices overlap and would delete a whole duplicate group. Change one decision or tick the explicit confirmation first.";
+    return;
+  }
   cleanCsv = toCsv(repairPlan.header, out.rows);
   cleanKey = record.at;
+  const impact = decisionImpact(review, repairPlan.rows.length, reviewState.decisions);
+  const outputCsvSha256 = await sha256Hex(cleanCsv);
+  const receipt = buildApplyReceipt(impact, out, outputCsvSha256, Date.now(), {
+    review,
+    decisions: reviewState.decisions,
+  });
 
   const afterCells = out.rows.reduce((n, r) => n + r.filter((c) => c !== "").length, 0);
   const decisionSummary = out.removed > 0
@@ -768,6 +960,7 @@ async function onApplyDecisions() {
     changes: out.changes,
     after: { rows: out.rows.length, filledCells: afterCells },
     pendingReview: false,
+    receipt,
   };
 
   els.reviewQueue.replaceChildren();
@@ -776,6 +969,7 @@ async function onApplyDecisions() {
   els.btnReviewApply.hidden = true;
   els.btnReviewAcceptAll.hidden = true;
   els.reviewStatus.hidden = true;
+  els.reviewConflict.hidden = true;
 
   renderRepair(record);
   // keep the saved record in step with what was actually applied
@@ -796,8 +990,11 @@ function renderSince(record) {
   if (!since) return;
   els.doc.append(el("hr", "rule"));
   els.doc.append(el("span", "kicker", `Since your last check · ${sinceAgo(since.days)}`));
+  if (since.shapeWarning) els.doc.append(el("p", "unnarrated comparison-warning", since.shapeWarning));
   if (!since.changed) {
-    els.doc.append(el("p", "unnarrated", "Same sheet — nothing moved."));
+    els.doc.append(el("p", "unnarrated", since.shapeWarning
+      ? "The tracked numbers did not move, but the column shape changed materially."
+      : "Same sheet — nothing moved."));
     return;
   }
   const ul = el("ul", "since-list");
@@ -823,6 +1020,13 @@ function renderRepair(record) {
   els.repairSummary.textContent = r.summary;
   els.repairChanges.replaceChildren();
   for (const c of r.changes ?? []) els.repairChanges.append(el("li", "", c.text));
+  if (r.receipt) {
+    const detail = el("li", "apply-receipt-line");
+    const hash = r.receipt.outputCsvSha256 ? ` · CSV sha256 ${String(r.receipt.outputCsvSha256).slice(0, 12)}…` : "";
+    detail.textContent = `Apply receipt: ${r.receipt.startRows} → ${r.receipt.finalRows} rows · ${r.receipt.confirmedDecisions} confirmed decision${r.receipt.confirmedDecisions === 1 ? "" : "s"}${hash}. Counts and hashes only — no row values stored.`;
+    detail.title = JSON.stringify(r.receipt, null, 2);
+    els.repairChanges.append(detail);
+  }
   const canSave = Boolean(cleanCsv) && cleanKey === record.at;
   els.btnRepairCopy.hidden = !canSave;
   els.btnRepairDownload.hidden = !canSave;
@@ -875,9 +1079,13 @@ function downloadCleanCsv() {
 
 function resultAsText(record) {
   const { payload, reading, narrated } = record;
+  const metricLines = visibleMetrics(payload).map((m) => `- ${m.label}: ${m.value} — ${m.definition}`);
   const lines = [
     `DataBard health report — ${payload.score}/100 (${payload.label})`,
     `${payload.rowCount} rows × ${payload.columnCount} columns`,
+    "",
+    "TRUSTED COUNTS",
+    ...metricLines,
     "",
     payload.verdict,
     "",
@@ -910,8 +1118,17 @@ function resultAsText(record) {
       lines.push("Same sheet — nothing moved.");
     }
   }
-  if (record.repair?.changed) {
+  if (record.repair?.changes?.length) {
     lines.push("", "CLEANED COPY", record.repair.summary, ...record.repair.changes.map((c) => `- ${c.text}`));
+    if (record.repair.receipt) {
+      const r = record.repair.receipt;
+      lines.push("", "APPLY RECEIPT",
+        `- Rows: ${r.startRows} → ${r.finalRows} (${r.removedRows} removed)`,
+        `- Duplicate-decision rows: ${r.duplicateDecisionRows}; expired-decision rows: ${r.expiredDecisionRows}; overlap: ${r.overlapRows}`,
+        `- Confirmed decisions: ${r.confirmedDecisions}`,
+        `- Output CSV SHA-256: ${r.outputCsvSha256 ?? "unavailable"}`,
+        "- No row values are stored in this receipt.");
+    }
   }
   if (payload.findings.length) lines.push("", "FINDINGS", ...payload.findings.map((f) => `- ${f}`));
   if (payload.actions.length) lines.push("", "ACTIONS", ...payload.actions.map((a) => `- ${a}`));
@@ -923,7 +1140,8 @@ async function refreshLast() {
     const record = await readLastReading(anna);
     if (record?.payload) {
       lastRecord = record;
-      els.lastLine.textContent = `${record.reading?.verdict ?? record.payload.verdict} — score ${record.payload.score}`;
+      const where = record.sheet?.name ? `${record.sheet.name} — ` : "";
+      els.lastLine.textContent = `${where}${record.reading?.verdict ?? record.payload.verdict} — score ${record.payload.score}`;
       els.lastCard.hidden = false;
       return;
     }
@@ -937,6 +1155,8 @@ async function refreshLast() {
 async function refreshHistory() {
   try {
     const records = await listReadings(anna, 6);
+    historyCache = records;
+    updateSheetNameHistory(records);
     const tail = records.slice(1); // the newest is the Last-reading card
     els.historyBlock.hidden = tail.length === 0;
     if (!tail.length) return;
@@ -947,7 +1167,7 @@ async function refreshHistory() {
       li.type = "button";
       li.append(
         el("span", `history-score ${scoreToneClass(record.payload.score)}`, String(record.payload.score)),
-        el("span", "history-verdict", record.reading?.verdict ?? record.payload.verdict ?? ""),
+        el("span", "history-verdict", `${record.sheet?.name ? `${record.sheet.name} — ` : ""}${record.reading?.verdict ?? record.payload.verdict ?? ""}`),
         el("span", "history-when", days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`),
       );
       li.onclick = () => renderResult(record, false);

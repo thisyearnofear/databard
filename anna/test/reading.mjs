@@ -35,9 +35,24 @@ test("reportPayload strips every sample value — no member data reaches the pro
 });
 
 test("reportPayload carries code-derived numbers the model would otherwise invent", () => {
-  assert.equal(payload.derived.uniqueMembers, payload.rowCount - report.stats.duplicates);
-  assert.equal(payload.derived.contactable, report.stats.validEmails);
+  assert.equal(payload.derived.uniqueMemberCandidates, payload.rowCount - report.stats.duplicates);
+  assert.ok(!("uniqueMembers" in payload.derived), "new prompts must not carry the vague legacy alias");
+  assert.equal(payload.derived.rowsWithEmail, report.stats.rowsWithEmail);
+  assert.equal(payload.derived.validEmailRows, report.stats.validEmails);
+  assert.equal(payload.derived.distinctValidEmailContacts, report.stats.distinctValidEmails);
+  assert.ok(!("contactable" in payload.derived), "new prompts must not carry the ambiguous legacy alias");
   assert.equal(payload.derived.emptyCellsPercent, 100 - report.stats.completeness);
+});
+
+test("the prompt forbids calling row-level email counts unique contacts", () => {
+  const p = buildReadingPrompt(payload, "straight", "sponsor");
+  assert.ok(p.includes("rowsWithEmail"));
+  assert.ok(p.includes("validEmailRows"));
+  assert.ok(p.includes("distinctValidEmailContacts"));
+  assert.ok(p.includes("uniqueMemberCandidates"));
+  assert.ok(p.includes('Never call a row-level count "unique contacts"'));
+  assert.ok(p.includes('"N rows have email"'));
+  assert.ok(p.includes('Do not use "contactable"'));
 });
 
 test("the prompt states the purpose in one plain sentence", () => {
@@ -47,10 +62,60 @@ test("the prompt states the purpose in one plain sentence", () => {
   assert.ok(p2.includes("purpose is emailing the list"));
 });
 
+
+// ── contact semantics: the exact metric must be attached to the exact words ──
+const contactFixture = parseCsv(`member_id,name,email,joined_at
+M-101,Ada,ada@example.org,2025-01-01
+M-102,Ada Alt,Ada@example.org,2026-11-20
+M-103,Ben,ben@example.org,2026-11-20
+M-104,No Email,,2026-11-20`);
+const contactPayload = reportPayload(analyzeCommunityData(contactFixture.header, contactFixture.rows));
+const semanticBase = {
+  headline: `The "email" column needs one merge`,
+  claim: "You can defend 3 rows with email collapsing to 2 distinct email contacts.",
+  risk: "Treating the 3 rows with email as contacts double-counts one member.",
+  steps: [`Merge the duplicate rows in "email".`],
+};
+const semanticReading = (claim) => parseReading(JSON.stringify({ ...semanticBase, claim }));
+
+test("audit accepts exact row-level and distinct-contact semantics", () => {
+  assert.equal(contactPayload.derived.rowsWithEmail, 3);
+  assert.equal(contactPayload.derived.validEmailRows, 3);
+  assert.equal(contactPayload.derived.distinctValidEmailContacts, 2);
+  const out = auditReading(parseReading(JSON.stringify(semanticBase)), contactPayload);
+  assert.equal(out.narrated, true);
+  assert.equal(out.dropped.length, 0);
+  const validRows = auditReading(semanticReading("The file has 3 valid email rows."), contactPayload);
+  assert.equal(validRows.reading.claim, "The file has 3 valid email rows.");
+  const candidates = auditReading(semanticReading("You have 3 unique member candidates after the merge."), contactPayload);
+  assert.equal(candidates.reading.claim, "You have 3 unique member candidates after the merge.");
+});
+
+test("audit drops row-level numbers masquerading as distinct contacts", () => {
+  const out = auditReading(semanticReading("You can email 3 distinct email contacts today."), contactPayload);
+  assert.equal(out.reading.claim, null);
+  assert.match(out.dropped[0].reason, /distinct-contact claim/);
+  const wrongRows = auditReading(semanticReading("The file has 2 valid email rows."), contactPayload);
+  assert.equal(wrongRows.reading.claim, null);
+  assert.match(wrongRows.dropped[0].reason, /valid-email-row claim/);
+});
+
+test("audit rejects ambiguous contactable and unverified unique-people claims", () => {
+  const contactable = auditReading(semanticReading("You have 3 contactable members."), contactPayload);
+  assert.equal(contactable.reading.claim, null);
+  assert.match(contactable.dropped[0].reason, /ambiguous "contactable"/);
+  const unique = auditReading(semanticReading("You have 3 unique members."), contactPayload);
+  assert.equal(unique.reading.claim, null);
+  assert.match(unique.dropped[0].reason, /qualified as estimates or candidates/);
+  const reachable = auditReading(semanticReading("You have 2 reachable contacts."), contactPayload);
+  assert.equal(reachable.reading.claim, null);
+  assert.match(reachable.dropped[0].reason, /does not prove/);
+});
+
 const cleanReading = {
   headline: `The "email" column is doing the damage`,
-  claim: `You can defend ${payload.derived.uniqueMembers} unique members once the duplicate is merged.`,
-  risk: `Sending as-is bounces ${payload.derived.contactable === 9 ? "one malformed address" : "a malformed address"} and double-counts a member.`,
+  claim: `You can defend ${payload.derived.uniqueMemberCandidates} unique member candidates once the duplicate is merged.`,
+  risk: `Sending as-is bounces ${payload.derived.validEmailRows === 9 ? "one malformed address" : "a malformed address"} and double-counts a member.`,
   steps: [`Merge the duplicate rows in "email".`, `Fix the malformed entry in "email".`],
 };
 

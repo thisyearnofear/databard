@@ -9,33 +9,37 @@ const DAY = 86_400_000;
 const RANK = { fail: 0, partial: 1, pass: 2 };
 const STATE_LABEL = { pass: "passing", partial: "partial", fail: "failing" };
 
-/** Compact, row-free view of a report for comparison. */
-export function snapshotOf(payload, at = Date.now()) {
+/** Compact, row-free view of a report for comparison. Sheet identity is
+ *  explicit user intent (a private nickname), never an inference from column
+ *  names — two different lists often share the same export headers. */
+export function snapshotOf(payload, at = Date.now(), sheet = null) {
   return {
     at,
+    sheetKey: sheet?.key ?? null,
+    sheetName: sheet?.name ?? null,
     score: payload.score,
     label: payload.label,
     rows: payload.rowCount,
     columns: payload.columnCount,
     columnNames: payload.columns.map((c) => c.name),
-    uniqueMembers: payload.derived?.uniqueMembers ?? null,
-    contactable: payload.derived?.contactable ?? null,
+    uniqueMemberCandidates: payload.derived?.uniqueMemberCandidates ?? payload.derived?.uniqueMembers ?? null,
+    rowsWithEmail: payload.derived?.rowsWithEmail ?? null,
+    validEmailRows: payload.derived?.validEmailRows ?? payload.derived?.contactable ?? null,
+    distinctValidEmailContacts: payload.derived?.distinctValidEmailContacts ?? null,
     emptyCellsPercent: payload.derived?.emptyCellsPercent ?? null,
     checks: payload.checks.map((c) => ({ name: c.name, state: c.state })),
   };
 }
 
-const sameSheet = (a, b) => {
-  const an = a?.columnNames ?? [];
-  const bn = b?.columnNames ?? [];
-  return an.length === bn.length && an.every((n, i) => n === bn[i]);
-};
+const sameSheet = (a, b) => Boolean(
+  a?.sheetKey && b?.sheetKey && a.sheetKey === b.sheetKey,
+);
 
 /**
- * Differences worth showing, newest first: score, members, contactable,
- * empty cells, then any check that changed state. Returns null when the
- * previous snapshot is missing, malformed, or of a different sheet — a
- * diff across two different lists would be a lie.
+ * Differences worth showing, newest first: score, member candidates, row-level email counts,
+ * distinct contacts, empty cells, then any check that changed state. Returns null when the
+ * previous snapshot is missing, malformed, unnamed, or carries a different
+ * explicit sheet key — a diff across two different lists would be a lie.
  */
 export function diffSnapshots(prev, next) {
   if (!prev || !next || !Number.isFinite(prev.at) || !Number.isFinite(next.at)) return null;
@@ -49,8 +53,12 @@ export function diffSnapshots(prev, next) {
   };
 
   add("score", "Score", prev.score, next.score, next.score >= prev.score);
-  add("uniqueMembers", "Unique members", prev.uniqueMembers, next.uniqueMembers, next.uniqueMembers >= prev.uniqueMembers);
-  add("contactable", "Contactable", prev.contactable, next.contactable, next.contactable >= prev.contactable);
+  add("uniqueMemberCandidates", "Unique member candidates", prev.uniqueMemberCandidates, next.uniqueMemberCandidates,
+    next.uniqueMemberCandidates >= prev.uniqueMemberCandidates);
+  add("rowsWithEmail", "Rows with email", prev.rowsWithEmail, next.rowsWithEmail, next.rowsWithEmail >= prev.rowsWithEmail);
+  add("validEmailRows", "Well-formed email rows", prev.validEmailRows, next.validEmailRows, next.validEmailRows >= prev.validEmailRows);
+  add("distinctValidEmailContacts", "Distinct email contacts", prev.distinctValidEmailContacts, next.distinctValidEmailContacts,
+    next.distinctValidEmailContacts >= prev.distinctValidEmailContacts);
   add("emptyCellsPercent", "Empty cells %", prev.emptyCellsPercent, next.emptyCellsPercent,
     next.emptyCellsPercent <= prev.emptyCellsPercent);
 

@@ -161,7 +161,7 @@ export function planRepair(header, rows) {
       "review",
       emailIdx >= 0 ? cleanHeader[emailIdx] || "email" : null,
       reviewExtra,
-      `${reviewExtra} row${reviewExtra === 1 ? " share" : "s share"} an email but ${reviewExtra === 1 ? "disagrees" : "disagree"} with an earlier record — decide below before export`,
+      `${reviewExtra + 1} rows share an email but disagree with an earlier record — decide below before export`,
     );
   }
 

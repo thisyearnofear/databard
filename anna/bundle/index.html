@@ -42,6 +42,13 @@
           <ul id="history-list" class="history-list"></ul>
         </section>
 
+        <label class="kicker" for="sheet-name">Private list nickname</label>
+        <input id="sheet-name" type="text" maxlength="80" autocomplete="off" list="sheet-name-history"
+          placeholder="London meetup members" />
+        <datalist id="sheet-name-history"></datalist>
+        <p id="sheet-name-status" class="hint sheet-status" aria-live="polite"></p>
+        <p class="hint sheet-hint">Use the same nickname each time you check the same list. Different nicknames never compare — even when their columns match. Leave blank to skip comparisons.</p>
+
         <label class="kicker" for="csv-input">Paste CSV or TSV</label>
         <textarea id="csv-input" rows="8" spellcheck="false"
           placeholder="name,email,city&#10;Ada Lovelace,ada@example.org,London"></textarea>
@@ -97,7 +104,15 @@
         <section id="review-block" class="review-block" hidden>
           <span class="kicker">Resolve before export</span>
           <p id="review-summary" class="review-summary"></p>
+          <p id="review-impact" class="review-impact"></p>
           <div id="review-queue" class="review-queue"></div>
+          <div id="review-conflict" class="review-conflict" hidden>
+            <p id="review-conflict-text"></p>
+            <label class="review-confirm">
+              <input id="review-conflict-confirm" type="checkbox" />
+              <span>I understand this deletes every row in the duplicate group.</span>
+            </label>
+          </div>
           <div class="row-actions">
             <button id="btn-review-accept-all" type="button" class="ghost-btn">Accept all suggestions</button>
             <button id="btn-review-apply" type="button" class="primary">Apply decisions</button>

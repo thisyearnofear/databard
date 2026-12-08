@@ -6,20 +6,79 @@ rules: [forum topic 205](https://forum.anna.partners/t/turn-your-ai-agents-apps-
 Review lessons come from Brume on the same builder account
 (`brume/docs/ANNA.md` §12).
 
-## Status: v0.1.4 submitted 2026-11-30 — under review, reply sent
+## Status: v0.1.6 submitted for review — v0.1.5 superseded
 
-**Where things stand:** v0.1.4 (version_id 3075) submitted via
-`apps submit-review` → `pending_review`. The share card was removed for
-this version (see the Cloud Agent pass below); the reply email covering
-the resolve flow, the fresh-install test and the share-upload platform
-gap was sent to dev@anna.partners on 2026-11-30. Two account-side
-cleanups done the same day: the two wrong auto-memories ("DataBard is a
-local desktop tool…") deleted from anna.partners/memory — they were
-teaching the chat agent to refuse opening the app — and the working
-narration model for the account is now BYOK Nebius
-(`byok:nebius/zai-org/GLM-5.3-Flash`). Re-verify the chat→open path
-once v0.1.4 is listed (the manifest addendum appears to inject only for
-listed apps; it worked on Nov 24 when v0.1.2 was listed).
+**Where things stand:** Anna's candidate QA review of v0.1.4
+(version_id 3075) came back **Fix & retest — not approved**: two P1s
+(contact counts conflated rows with distinct emails; Keep-A plus Drop on
+the same expired duplicate could silently erase the whole member) and two
+P2s (history could compare different sheets with the same headers;
+`member_id` inferred as a date/name). v0.1.5 fixed those defects; v0.1.6
+then hardened the same trust class materially before submission.
+
+Server release state, verified after submission on 2026-12-01:
+
+- working draft pushed at revision 7;
+- immutable **v0.1.6** cut as `version_id 3116`;
+- metadata and six refreshed screenshots synced;
+- `anna-app apps submit-review databard` succeeded;
+- server state is `pending_review`, with **v0.1.6 pinned as the review
+  candidate**;
+- v0.1.5 remains immutable as `version_id 3112` but is superseded for this
+  review round. The captured server-state record is
+  `anna/evidence/v0.1.6-submission.txt`;
+- the owner sent the review-response email covering the four findings, the
+  v0.1.6 evidence, the cloud-pass result, the pre-review mention-resolution
+  caveat and the share-upload platform question.
+
+v0.1.6 includes the v0.1.5 review fixes plus:
+
+- first-class metric semantics: every sensitive count carries a stable key,
+  unit, explicit scope (`row`, `contact`, `candidate` or `cell`), exact
+  definition and deterministic safe phrasing shared by scorer, prompt,
+  audit, UI, comparison and tests;
+- a visible Trusted counts glossary, so exact row/contact/member-candidate
+  meanings do not depend on model wording;
+- row-oriented unique-member-candidate collapse and stricter email/date/id
+  inference;
+- apply-time impact preview plus row-free machine-readable apply receipts
+  containing start/final rows, category counts, exact decision metadata
+  (including keep/both choices), whole-group removals and the output CSV
+  SHA-256 — never member values;
+- explicit sheet identity UX: prior private nicknames are offered, match or
+  new-baseline state is visible before Run, and materially changed column
+  shapes carry a caution; matching headers alone never count as identity;
+- seeded property/fuzz coverage for inference, contact metrics, duplicate
+  collapse, decision-impact prediction, conflict blocking and decision-order
+  independence;
+- release-gate and reviewer-rehearsal automation.
+
+Verification before submission: `cd anna && npm run release-gate` passed end
+to end and wrote `anna/evidence/release-gate.json` — scorer drift,
+whitespace, root typecheck, strict manifest validation, 119/119 Anna
+unit/module tests plus 26/26 smoke checks, root unit tests, 33/33 browser QA
+checks, evidence generation and rehearsal validation. The v0.1.6 reviewer
+rehearsal pack has 60 captured artifacts (59 hashed files plus the
+self-listing manifest), 51/51 rehearsal checks, and is packaged as
+`anna/evidence/databard-anna-v0.1.6-evidence.zip`.
+
+Post-submit Cloud Agent pass: **core pass with a repeated pre-review
+app-discovery caveat**. Using ego browser, immutable v0.1.6 was installed
+fresh, the exact `anna-apps/papa/databard/0.1.6/index.html` window opened
+after explicit app-id correction, the messy sample completed with the
+corrected trusted-count semantics, close/reopen checkpoint Resume worked,
+and the checkpoint cleared after completion. `#DataBard` still did not
+resolve unaided pre-review; evidence and caveats are in
+`anna/evidence/v0.1.6-cloud-pass/`. The fake-host pack and the cloud pass
+are complementary evidence, not interchangeable.
+
+Historical v0.1.4 submission note: v0.1.4 was submitted via
+`apps submit-review` on 2026-11-30. The reply email covering the resolve
+flow, the fresh-install test and the share-upload platform gap was sent
+the same day. Two account-side cleanups were also done: the wrong
+auto-memories were deleted from anna.partners/memory, and the working
+narration model is BYOK Nebius (`byok:nebius/zai-org/GLM-5.3-Flash`).
+Re-verify the chat→open path once a fixed candidate is listed.
 
 ## Historical: the 2026-11-29 decision — build v0.1.3 first, then reply
 
@@ -519,3 +578,28 @@ account's Anna quota is spent) and without listing images in the Developer
 Console — the eight images in `anna/listing/` are ready to upload there. The
 local work has since been committed and pushed. A version cut after this point
 is not part of any review until `anna-app apps submit-review` is run again.
+
+### v0.1.5 submitted for review, 2026-12-01
+
+Release sequence completed: working draft pushed at revision 6, immutable v0.1.5 cut as `version_id 3112` (bundle 2876), metadata/screenshots synced, and `apps submit-review` succeeded. Server state after submission: `pending_review`, `review_candidate_version: 0.1.5`, latest version id 3112.
+
+Fresh-install Cloud Agent pass used ego browser: uninstalled the old draft, installed immutable v0.1.5, opened the exact v0.1.5 window through `open_app_view`, ran the messy sample for Sponsor/Straight, closed mid-run, reopened, and resumed to a completed score-86 reading. The reading correctly separated 10 rows, 9 unique member candidates, and 8 distinct valid email contacts. Caveat: pre-review mention resolution did not resolve `#DataBard` unaided; supplying app id 939 was required. This is consistent with the earlier draft-install indexing caveat and should be re-verified once listed. Evidence notes/screenshots: `anna/evidence/v0.1.5-cloud-pass/`.
+
+
+### v0.1.6 submitted hardening line, 2026-12-01
+
+v0.1.6 was pushed at working-draft revision 7, cut as immutable `version_id 3116`, metadata/screenshots were synced, and `apps submit-review databard` re-pinned the review from v0.1.5 to v0.1.6. Server state after submission: `pending_review`, review candidate v0.1.6, latest version id 3116. The owner then sent the review-response email describing the fixes, verification evidence, cloud pass, mention-resolution caveat and share-upload platform question.
+
+Implemented locally:
+
+- first-class metric semantics (`bundle/metrics.js`): every sensitive count carries key, unit, explicit scope (`row`, `contact`, `candidate` or `cell`), exact definition and safe phrasing; compact metric entries plus keyed definitions ride in the model payload;
+- deterministic Trusted counts UI and copy output, so exact row/contact/member-candidate meanings do not depend on model wording;
+- `uniqueMemberCandidates` is now scorer-computed using row-oriented duplicate collapse, avoiding double subtraction when multiple email columns repeat;
+- row-free apply receipts: start/final rows, category counts, exact decision metadata (including keep/both choices), whole-group removals and output CSV SHA-256, without member values;
+- comparison UX hardening: prior nicknames are offered explicitly, match/new-baseline state is visible, and materially changed column shapes produce a caution;
+- seeded property/fuzz coverage for identifier/date inference, contact-metric invariants, multi-email duplicate collapse, decision-impact prediction, conflict blocking and decision-order independence;
+- release automation: `anna/scripts/release-gate.mjs` writes `anna/evidence/release-gate.json`; `anna/scripts/reviewer-rehearsal.mjs` validates the reviewer evidence pack as a checklist.
+
+Evidence provenance is deliberately split: `anna/evidence/v0.1.5/` plus `anna/evidence/databard-anna-v0.1.5-evidence.zip` belong to the superseded v0.1.5 candidate; `anna/evidence/v0.1.6/` plus `anna/evidence/databard-anna-v0.1.6-evidence.zip` belong to the currently pinned v0.1.6 candidate.
+
+Final local verification for v0.1.6: `npm run release-gate` passed end to end and wrote `anna/evidence/release-gate.json` — scorer drift, whitespace, root typecheck, strict manifest validation, 119/119 Anna unit/module tests plus 26/26 smoke checks, root unit tests, 33/33 browser QA checks, evidence generation and rehearsal validation. The v0.1.6 pack has 60 captured artifacts (59 hashed files plus the self-listing manifest), 51/51 rehearsal checks, and is packaged as `anna/evidence/databard-anna-v0.1.6-evidence.zip`. The pack remains local reviewer-rehearsal evidence. A post-submit Cloud Agent pass against immutable `version_id 3116` is now recorded in `anna/evidence/v0.1.6-cloud-pass/`: core pass, with the repeated pre-review `#DataBard` mention-resolution caveat and the row-free resume boundary documented.

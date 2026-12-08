@@ -10,6 +10,8 @@ import {
   suggest,
   choicesFor,
   applyDecisions,
+  decisionConflicts,
+  decisionImpact,
   STALE_ROW_DAYS,
   MAX_GROUP_SHOWN,
 } from "../bundle/groups.js";
@@ -191,6 +193,20 @@ test("an unconfirmed item falls back to the suggestion, never to a silent drop",
   assert.ok(out.rows.some((r) => r[0] === "Chloe Tan")); // stale stays — kept, not dropped
 });
 
+
+test("confirmed counts keep/both decisions too, not only row-removing choices", () => {
+  const { repair, review } = plan(rows);
+  const out = applyDecisions(review, repair.rows, { "group-1": "both", "stale-1": "keep" });
+  assert.equal(out.removed, 0);
+  assert.equal(out.confirmed, 2);
+});
+
+test("unconfirmed fallback decisions are not counted as explicit confirmations", () => {
+  const { repair, review } = plan(rows);
+  const out = applyDecisions(review, repair.rows, {});
+  assert.equal(out.confirmed, 0);
+});
+
 test("the change log never carries a cell value", () => {
   const { repair, review } = plan(rows);
   const out = applyDecisions(review, repair.rows, { "group-1": "A", "stale-1": "drop" });
@@ -233,4 +249,116 @@ test("the shipped samples produce an honest queue — no value ever masked-bleed
       }
     }
   }
+});
+
+// ── cross-item conflicts — the reviewer's release-blocking case ──────────
+
+function overlapPlan() {
+  const h = ["member_id", "name", "email", "joined_at"];
+  const r = [
+    ["M-101", "Ada", "ada@example.org", iso(400)], // stale, duplicate row A
+    ["M-102", "Ada A", "ada@example.org", iso(10)], // duplicate row B
+    ["M-103", "Ben", "ben@example.org", iso(20)],
+  ];
+  return plan(r, h, ["joined_at"]);
+}
+
+test("decisionConflicts catches keep-A plus drop-the-same-expired-row before apply", () => {
+  const { review } = overlapPlan();
+  const conflicts = decisionConflicts(review, { "group-1": "A", "stale-1": "drop" });
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].type, "erases-group");
+  assert.equal(conflicts[0].rowsInGroup, 2);
+  assert.match(conflicts[0].message, /removes all 2 rows/);
+  assert.match(conflicts[0].message, /explicitly confirm/);
+});
+
+test("applyDecisions blocks an unconfirmed cross-item wipe and changes nothing", () => {
+  const { repair, review } = overlapPlan();
+  const out = applyDecisions(review, repair.rows, { "group-1": "A", "stale-1": "drop" });
+  assert.equal(out.blocked, true);
+  assert.equal(out.conflicts.length, 1);
+  assert.equal(out.removed, 0);
+  assert.equal(out.rows.length, repair.rows.length);
+});
+
+test("explicit confirmation applies the wipe and the change log states the final outcome", () => {
+  const { repair, review } = overlapPlan();
+  const out = applyDecisions(
+    review,
+    repair.rows,
+    { "group-1": "A", "stale-1": "drop" },
+    [],
+    { allowConflicts: true },
+  );
+  assert.equal(out.blocked, false);
+  assert.equal(out.removed, 2);
+  assert.ok(out.rows.some((r) => r[0] === "M-103"));
+  assert.ok(out.rows.every((r) => r[0] !== "M-101" && r[0] !== "M-102"));
+  const conflictLog = out.changes.find((c) => c.kind === "review-conflict");
+  assert.match(conflictLog?.text ?? "", /all 2 rows/);
+  assert.match(conflictLog?.text ?? "", /explicit confirmation/);
+});
+
+test("the non-conflicting review combinations still apply cleanly", () => {
+  const { repair, review } = overlapPlan();
+
+  const keepAKeepExpired = applyDecisions(review, repair.rows, { "group-1": "A", "stale-1": "keep" });
+  assert.equal(keepAKeepExpired.blocked, false);
+  assert.equal(keepAKeepExpired.conflicts.length, 0);
+  assert.equal(keepAKeepExpired.removed, 1);
+  assert.ok(keepAKeepExpired.rows.some((r) => r[0] === "M-101"));
+  assert.ok(keepAKeepExpired.rows.every((r) => r[0] !== "M-102"));
+
+  const keepBDropExpired = applyDecisions(review, repair.rows, { "group-1": "B", "stale-1": "drop" });
+  assert.equal(keepBDropExpired.blocked, false);
+  assert.equal(keepBDropExpired.conflicts.length, 0);
+  assert.equal(keepBDropExpired.removed, 1);
+  assert.ok(keepBDropExpired.rows.some((r) => r[0] === "M-102"));
+  assert.ok(keepBDropExpired.rows.every((r) => r[0] !== "M-101"));
+});
+
+test("keep-both plus one expired drop is not a whole-group wipe", () => {
+  const { repair, review } = overlapPlan();
+  const out = applyDecisions(review, repair.rows, { "group-1": "both", "stale-1": "drop" });
+  assert.equal(out.blocked, false);
+  assert.equal(out.conflicts.length, 0);
+  assert.equal(out.removed, 1);
+  assert.ok(out.rows.some((r) => r[0] === "M-102"));
+});
+
+test("decisionImpact counts category selections, overlap and final rows before apply", () => {
+  const { repair, review } = overlapPlan();
+
+  const safe = decisionImpact(review, repair.rows.length, { "group-1": "A", "stale-1": "keep" });
+  assert.deepEqual({ ...safe, conflicts: undefined }, {
+    startRows: 3,
+    finalRows: 2,
+    removedRows: 1,
+    duplicateDecisionRows: 1,
+    expiredDecisionRows: 0,
+    overlapRows: 0,
+    conflicts: undefined,
+  });
+
+  const wipe = decisionImpact(review, repair.rows.length, { "group-1": "A", "stale-1": "drop" });
+  assert.equal(wipe.startRows, 3);
+  assert.equal(wipe.finalRows, 1);
+  assert.equal(wipe.removedRows, 2);
+  assert.equal(wipe.duplicateDecisionRows, 1);
+  assert.equal(wipe.expiredDecisionRows, 1);
+  assert.equal(wipe.overlapRows, 0); // complementary decisions wipe the group; they do not select the same row
+  assert.equal(wipe.conflicts.length, 1);
+
+  const overlapping = decisionImpact(review, repair.rows.length, { "group-1": "B", "stale-1": "drop" });
+  assert.equal(overlapping.duplicateDecisionRows, 1);
+  assert.equal(overlapping.expiredDecisionRows, 1);
+  assert.equal(overlapping.overlapRows, 1);
+  assert.equal(overlapping.removedRows, 1);
+
+  const both = decisionImpact(review, repair.rows.length, { "group-1": "both", "stale-1": "drop" });
+  assert.equal(both.finalRows, 2);
+  assert.equal(both.removedRows, 1);
+  assert.equal(both.overlapRows, 0);
+  assert.equal(both.conflicts.length, 0);
 });
