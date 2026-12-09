@@ -9,6 +9,10 @@ import { EarnReportSearch } from "./EarnReportSearch";
 import { DitherField } from "./DitherField";
 import { HomeDoorLink } from "./HomeDoorLink";
 import { PixelIcon } from "@/components/dither-kit";
+import { EvidenceSeam } from "@/components/evidence/EvidenceSeam";
+import { EvidenceGlyphMark } from "@/components/evidence/EvidenceGlyphMark";
+import { EvidenceStage } from "@/components/evidence/EvidenceStage";
+import { EvidenceLink } from "@/components/evidence/EvidenceLink";
 
 /** Load the dataset once and derive the deterministic landscape arguments. */
 async function loadLandscapeArgs() {
@@ -44,6 +48,21 @@ async function ReportExample() {
       <p className="text-sm text-[var(--paper-muted)]">The example report is temporarily unavailable.</p>
       <Link href="/superteam" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-[var(--paper-accent)] hover:underline">Read the full report →</Link>
     </article>
+  );
+}
+
+/** The seam between the proof strip and the loop, typeset with the example's receipt hash. */
+async function LandingEvidenceSeam() {
+  let receiptHash: string | undefined;
+  try {
+    receiptHash = (await loadHomeExamples())[0]?.receiptHash;
+  } catch {}
+  return (
+    <EvidenceSeam
+      seed={seedFromString(receiptHash ?? "databard-home-seam")}
+      hash={receiptHash}
+      label="Receipt boundary"
+    />
   );
 }
 
@@ -134,12 +153,12 @@ const doors = [
 ] as const;
 
 const stakeholders = [
-  ["Sponsors", "See whether public listings, rewards, and builder demand support the story you tell externally."],
-  ["Ecosystem operators", "Use dated reports as public accounting rather than screenshots, anecdotes, or manually assembled spreadsheets."],
-  ["Builders", "Compare reward volume with actual submission pressure before choosing where to spend scarce time."],
-  ["Agent developers", "Inspect service evidence before payment or dependence, with scope limits stated plainly."],
-  ["Data teams", "Turn a private source into a repeatable analysis loop without pretending private data is public evidence."],
-  ["Skeptics", "Check the artifact, the method, and what the receipt does not prove. Disagreement is a valid use case."],
+  ["Sponsors", "See whether public listings, rewards, and builder demand support the story you tell externally.", "/earn"],
+  ["Ecosystem operators", "Use dated reports as public accounting rather than screenshots, anecdotes, or manually assembled spreadsheets.", "/superteam"],
+  ["Builders", "Compare reward volume with actual submission pressure before choosing where to spend scarce time.", "/earn"],
+  ["Agent developers", "Inspect service evidence before payment or dependence, with scope limits stated plainly.", "/agents"],
+  ["Data teams", "Turn a private source into a repeatable analysis loop without pretending private data is public evidence.", "/?start=connect&workspace=teams"],
+  ["Skeptics", "Check the artifact, the method, and what the receipt does not prove. Disagreement is a valid use case.", "/verify"],
 ] as const;
 
 export function ReportLanding() {
@@ -147,8 +166,10 @@ export function ReportLanding() {
     <main className="report-surface relative bg-[var(--bg)]" id="main-content">
       <div className="mx-auto max-w-[1160px] px-5">
 
-        <div className="border-b border-[var(--border)] py-3 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--border)] py-3 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
           <span>DataBard · Public evidence desk</span>
+          {/* Cellular dossier masthead — decorative twin of the readable h1. */}
+          <EvidenceGlyphMark text="PUBLIC ACCOUNTING" tone="accent" height={30} className="w-56 max-w-full" />
         </div>
 
         {/* Hero — the category, then the artifact. */}
@@ -209,28 +230,51 @@ export function ReportLanding() {
           </div>
         </section>
 
-        {/* Evidence loop */}
+        <Suspense fallback={null}>
+          <LandingEvidenceSeam />
+        </Suspense>
+
+        {/* Evidence loop — one continuous ledger strip, not a card rack. */}
+        <EvidenceStage>
         <section className="border-t border-[var(--border)] py-14" aria-labelledby="evidence-loop">
           <SectionHeading kicker="The loop" title="A finding is not finished until its evidence boundary is visible.">
             DataBard does not ask a visitor to confuse integrity, reproducibility, issuer identity, source truth, and on-chain anchoring. The interface separates those claims instead of hiding them in the word “verified”.
           </SectionHeading>
-          <div className="mt-8 grid gap-4 md:grid-cols-4">
-            {evidenceSteps.map((step, index) => (
-              <article key={step.title} className="l-brackets relative border border-[var(--border)] bg-[var(--surface)] p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)]/12 text-[var(--accent)]">
-                    <PixelIcon name={step.icon} size={16} />
-                  </span>
-                  <span className="font-mono text-[10px] text-[var(--text-muted)]">{String(index + 1).padStart(2, "0")}</span>
-                </div>
-                <h3 className="mt-5 text-base font-semibold">{step.title}</h3>
-                <p className="mt-3 text-xs leading-relaxed text-[var(--text-muted)]">{step.body}</p>
-              </article>
-            ))}
-          </div>
+          <ol className="mt-10 grid border-y border-[var(--border)] md:grid-cols-4 md:divide-x md:divide-[var(--border)]">
+            {evidenceSteps.map((step, index) => {
+              const cell = (
+                <>
+                  <div className="flex items-baseline justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    <PixelIcon name={step.icon} size={14} className="text-[var(--accent)]" />
+                  </div>
+                  <h3 className="mt-4 text-base font-semibold">
+                    {step.title}
+                    {index === evidenceSteps.length - 1 && (
+                      <span aria-hidden="true" className="text-[var(--accent)]"> →</span>
+                    )}
+                  </h3>
+                  <p className="mt-3 text-xs leading-relaxed text-[var(--text-muted)]">{step.body}</p>
+                </>
+              );
+              return (
+                <li key={step.title} className="border-b border-[var(--border)] md:border-b-0">
+                  {index === evidenceSteps.length - 1 ? (
+                    <EvidenceLink href="/verify" transition="receipt-scan" className="block px-5 py-6 transition-colors hover:bg-[var(--surface)]">
+                      {cell}
+                    </EvidenceLink>
+                  ) : (
+                    <div className="px-5 py-6">{cell}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         </section>
+        </EvidenceStage>
 
         {/* Front doors */}
+        <EvidenceStage delay={40}>
         <section id="divisions" className="scroll-mt-24 border-t border-[var(--border)] py-14" aria-labelledby="front-doors">
           <SectionHeading kicker="Two front doors, one engine" title="Choose the surface that matches the decision.">
             The report door is optimized for human judgement. The agent door is optimized for programmatic pre-payment checks. Both are evidence products, not separate companies.
@@ -251,23 +295,35 @@ export function ReportLanding() {
             ))}
           </div>
         </section>
+        </EvidenceStage>
 
-        {/* Stakeholder paths */}
+        {/* Stakeholder decision index — every row is a real destination. */}
+        <EvidenceStage delay={60}>
         <section className="border-t border-[var(--border)] py-14" aria-labelledby="stakeholders">
           <SectionHeading kicker="Who it serves" title="Different stakeholders, same evidentiary standard.">
             The product is useful precisely because each reader can inspect the claim at the level of their own decision.
           </SectionHeading>
-          <div className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-            {stakeholders.map(([title, body]) => (
-              <div key={title} className="border-l border-[var(--accent)]/40 pl-4">
-                <h3 className="text-sm font-semibold">{title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">{body}</p>
-              </div>
+          <ol className="mt-10 grid gap-x-10 border-t border-[var(--border)] md:grid-cols-2">
+            {stakeholders.map(([title, body, href]) => (
+              <li key={title}>
+                <EvidenceLink
+                  href={href}
+                  className="group flex items-baseline justify-between gap-6 border-b border-[var(--border)] py-5 transition-colors hover:bg-[var(--surface)]/60"
+                >
+                  <span className="min-w-0">
+                    <span className="text-sm font-semibold group-hover:text-[var(--accent)]">{title}</span>
+                    <span className="mt-2 block text-xs leading-relaxed text-[var(--text-muted)]">{body}</span>
+                  </span>
+                  <PixelIcon name="arrowUpRight" size={13} className="shrink-0 self-center text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]" />
+                </EvidenceLink>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
+        </EvidenceStage>
 
         {/* Verification invitation. */}
+        <EvidenceStage delay={80}>
         <section className="border-t border-[var(--border)] py-14" aria-labelledby="check-evidence">
           <div className="l-brackets relative grid gap-8 border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center">
             <div>
@@ -287,6 +343,7 @@ export function ReportLanding() {
             </div>
           </div>
         </section>
+        </EvidenceStage>
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] py-8 text-xs text-[var(--text-muted)]">
           <span>DataBard</span>

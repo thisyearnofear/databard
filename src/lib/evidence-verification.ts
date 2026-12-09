@@ -29,6 +29,8 @@ export interface EvidenceVerificationResponse {
     source?: string;
   };
   checks: VerificationCheck[];
+  /** Receipt hashes recovered from the verified artifact, when available. */
+  hashes?: { payloadHash?: string; resultHash?: string; listingsHash?: string };
   error?: string;
 }
 
@@ -117,6 +119,11 @@ export function verifyEarnArtifact({
       observedAt: artifact.observedAt,
       source: artifact.source,
     },
+    hashes: {
+      payloadHash: artifact.receipt.payloadHash,
+      resultHash: typeof artifact.receipt.payload.resultHash === "string" ? artifact.receipt.payload.resultHash : undefined,
+      listingsHash: listingsHash ?? undefined,
+    },
     checks: [
       {
         id: "payload-hash",
@@ -183,10 +190,20 @@ export function verifyReceiptJson(raw: string): EvidenceVerificationResponse {
   }
 
   const valid = verifyEvidenceReceipt(parsed);
+  const record = asRecord(parsed);
+  const payload = asRecord(record?.payload);
+  const payloadEvidence = asRecord(payload?.evidence);
+  const asString = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+  const hashes = {
+    payloadHash: asString(record?.payloadHash),
+    resultHash: asString(payload?.resultHash),
+    listingsHash: asString(payloadEvidence?.listingsHash),
+  };
   return {
     ok: valid,
     kind: "receipt-json",
     status: valid ? "integrity-only" : "mismatch",
+    ...(hashes.payloadHash || hashes.resultHash || hashes.listingsHash ? { hashes } : {}),
     checks: [
       {
         id: "payload-hash",

@@ -8,6 +8,9 @@ import { ReportEvidenceExplorer } from "@/components/editions/ReportEvidenceExpl
 import { reportEvidence } from "@/lib/report-evidence";
 import { DitherAvatar, PixelIcon } from "@/components/dither-kit";
 import { DitherField } from "@/components/editions/DitherField";
+import { ReportIntegrityStrip } from "@/components/editions/ReportIntegrityStrip";
+import { EvidenceSeam } from "@/components/evidence/EvidenceSeam";
+import { EvidenceTrail } from "@/components/evidence/EvidenceTrail";
 import { focusSeriesFromRace, seedFromString } from "@/lib/dither-field";
 
 export const revalidate = 3600;
@@ -53,8 +56,26 @@ export default async function SuperteamPage() {
   const maxChapterRewards = edition ? Math.max(...edition.chapters.map((c) => c.usdRewards), 1) : 1;
 
   return (
-    <main className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-10" id="main-content">
+    <main
+      className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-10"
+      id="main-content"
+      data-evidence-subject="/superteam"
+      {...(edition ? {
+        "data-evidence-hash": edition.receipt.payloadHash,
+        "data-evidence-observed": edition.observedAt,
+        "data-evidence-source": edition.source,
+      } : {})}
+    >
       <div className="max-w-[720px] mx-auto">
+        <EvidenceTrail
+          active="compute"
+          observeHref="/earn"
+          computeLabel="Superteam UK"
+          sealLabel={edition ? `receipt ${edition.receipt.payloadHash.slice(0, 8)}…${edition.receipt.payloadHash.slice(-4)}` : "receipt"}
+          sealHref="/superteam?layer=receipt"
+          checkHref="/verify?report=%2Fsuperteam"
+          className="mb-4"
+        />
         <Link
           href="/"
           className="inline-flex items-center py-1.5 font-mono text-xs text-[var(--text-muted)] no-underline hover:text-[var(--text)]"
@@ -79,6 +100,10 @@ export default async function SuperteamPage() {
           <p className="text-sm text-[var(--text-muted)] mt-2">
             A public accounting of the Superteam Earn listings economy.
           </p>
+        )}
+
+        {edition && (
+          <ReportIntegrityStrip edition={edition} slug="superteam" published={false} verifyReportPath="/superteam" />
         )}
 
         {edition && (
@@ -110,6 +135,15 @@ export default async function SuperteamPage() {
             </div>
           ) : null;
         })()}
+
+        {edition && (
+          <EvidenceSeam
+            height={56}
+            seed={seedFromString(edition.receipt.payloadHash)}
+            hash={edition.receipt.payloadHash}
+            label="Receipt boundary"
+          />
+        )}
 
         {edition && (
           <div className="paper-doc mt-8 rounded-2xl px-5 py-6 sm:px-8 sm:py-8">
@@ -157,7 +191,7 @@ export default async function SuperteamPage() {
             </section>
 
             <div className="mt-6">
-              <ReportEvidenceExplorer evidence={reportEvidence(edition)} />
+              <ReportEvidenceExplorer evidence={reportEvidence(edition)} verifyHref="/verify?report=%2Fsuperteam" />
             </div>
 
             {/* ── L1 · the story ────────────────────────────────── */}

@@ -9,6 +9,14 @@ import { IntegrationCTA } from "@/components/IntegrationCTA";
 import { workspaceHref } from "@/lib/product/workspaces";
 import { classifyVerificationInput } from "@/lib/verify-input";
 import type { EvidenceVerificationResponse, VerificationCheck } from "@/lib/evidence-verification";
+import { EvidenceSeam, type SeamTone } from "@/components/evidence/EvidenceSeam";
+import { EvidenceTrail } from "@/components/evidence/EvidenceTrail";
+import { EvidenceLayerBar } from "@/components/evidence/EvidenceLayerBar";
+import { useEvidenceLayer } from "@/components/evidence/useEvidenceLayer";
+import { PaperPeel } from "@/components/evidence/PaperPeel";
+import { EvidenceGlyphMark } from "@/components/evidence/EvidenceGlyphMark";
+import { EvidenceLink } from "@/components/evidence/EvidenceLink";
+import { seedFromString } from "@/lib/dither-field";
 import { track } from "@/lib/track";
 
 interface VerifyMemo {
@@ -118,7 +126,20 @@ function EvidenceCheckRow({ check }: { check: VerificationCheck }) {
   );
 }
 
+const VERDICT_STAMP: Record<string, { text: string; tone: "success" | "warning" | "danger" }> = {
+  verified: { text: "VERIFIED", tone: "success" },
+  "integrity-only": { text: "INTEGRITY ONLY", tone: "warning" },
+  mismatch: { text: "MISMATCH", tone: "danger" },
+  "not-found": { text: "NOT FOUND", tone: "danger" },
+  unverifiable: { text: "UNVERIFIABLE", tone: "danger" },
+};
+
 function EvidenceVerificationPanel({ result }: { result: EvidenceVerificationResponse }) {
+  const [rawCopied, setRawCopied] = useState(false);
+  const { layer } = useEvidenceLayer({
+    surface: "verify",
+    allowed: ["claim", "receipt", "raw"],
+  });
   const tone = result.status === "verified"
     ? "border-[var(--success)]/40 bg-[var(--success)]/5 text-[var(--success)]"
     : result.status === "integrity-only"
@@ -133,10 +154,26 @@ function EvidenceVerificationPanel({ result }: { result: EvidenceVerificationRes
         : result.status === "mismatch"
           ? "Evidence mismatch"
           : "Not verifiable";
+  const stamp = VERDICT_STAMP[result.status] ?? VERDICT_STAMP.unverifiable;
+  const rawJson = JSON.stringify(result, null, 2);
+
+  async function copyRaw() {
+    try {
+      await navigator.clipboard.writeText(rawJson);
+      setRawCopied(true);
+      window.setTimeout(() => setRawCopied(false), 1600);
+    } catch {
+      setRawCopied(false);
+    }
+  }
+
   return (
     <section className="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6" aria-label="Evidence verification result">
       <div className={`rounded-xl border px-4 py-3 ${tone}`}>
-        <p className="text-sm font-bold">{label}</p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <EvidenceGlyphMark text={stamp.text} tone={stamp.tone} height={26} className="w-56 max-w-full shrink-0" />
+          <p className="text-sm font-bold">{label}</p>
+        </div>
         <p className="mt-1 text-xs text-[var(--text-muted)]">
           {result.status === "verified"
             ? "The available evidence checks passed. This does not prove source truth or authenticate an issuer."
@@ -145,23 +182,70 @@ function EvidenceVerificationPanel({ result }: { result: EvidenceVerificationRes
               : result.error || "The evidence could not be verified within the supported scope."}
         </p>
       </div>
-      {result.subject && (
-        <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
-          <div><span className="text-[var(--text-muted)]">Subject</span><p className="mt-1 font-semibold">{result.subject.label}</p></div>
-          <div><span className="text-[var(--text-muted)]">Observed</span><p className="mt-1 font-semibold">{result.subject.observedAt ? new Date(result.subject.observedAt).toLocaleString() : "—"}</p></div>
-          <div><span className="text-[var(--text-muted)]">Source</span><p className="mt-1 font-semibold">{result.subject.source ?? "—"}</p></div>
-        </div>
-      )}
-      {result.subject?.href && (
-        <Link href={result.subject.href} className="mt-4 inline-flex text-xs font-medium text-[var(--accent)] hover:underline">
-          Open the report →
-        </Link>
-      )}
-      {result.checks.length > 0 && (
-        <ul className="mt-5 border-t border-[var(--border)] pt-4">
-          {result.checks.map((check) => <EvidenceCheckRow key={check.id} check={check} />)}
-        </ul>
-      )}
+      <EvidenceLayerBar surface="verify" allowed={["claim", "receipt", "raw"]} enableKeyboard={false} className="mt-4" />
+
+      <div hidden={layer !== "claim"}>
+        {result.subject && (
+          <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
+            <div><span className="text-[var(--text-muted)]">Subject</span><p className="mt-1 font-semibold">{result.subject.label}</p></div>
+            <div><span className="text-[var(--text-muted)]">Observed</span><p className="mt-1 font-semibold">{result.subject.observedAt ? new Date(result.subject.observedAt).toLocaleString() : "—"}</p></div>
+            <div><span className="text-[var(--text-muted)]">Source</span><p className="mt-1 font-semibold">{result.subject.source ?? "—"}</p></div>
+          </div>
+        )}
+        {result.subject?.href && (
+          <EvidenceLink href={result.subject.href} transition="paper-peel" className="mt-4 inline-flex text-xs font-medium text-[var(--accent)] hover:underline">
+            Open the report →
+          </EvidenceLink>
+        )}
+        {result.checks.length > 0 && (
+          <ul className="mt-5 border-t border-[var(--border)] pt-4">
+            {result.checks.map((check) => <EvidenceCheckRow key={check.id} check={check} />)}
+          </ul>
+        )}
+        <PaperPeel
+          label="What this verification does not prove"
+          surface="verify"
+          section="verification_limits"
+          className="mt-4"
+        >
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            Artifact integrity, deterministic replay, issuer authentication, source truth, and
+            on-chain anchoring are separate claims. A passed check here covers only what its row
+            states; unavailable checks are labelled, never silently passed.
+          </p>
+        </PaperPeel>
+      </div>
+
+      <div hidden={layer !== "receipt"}>
+        {result.subject && (
+          <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
+            <div><span className="text-[var(--text-muted)]">Subject</span><p className="mt-1 font-semibold">{result.subject.label}</p></div>
+            <div><span className="text-[var(--text-muted)]">Observed</span><p className="mt-1 font-semibold">{result.subject.observedAt ? new Date(result.subject.observedAt).toLocaleString() : "—"}</p></div>
+            <div><span className="text-[var(--text-muted)]">Source</span><p className="mt-1 font-semibold">{result.subject.source ?? "—"}</p></div>
+          </div>
+        )}
+        <dl className="mt-4 grid gap-2">
+          <HashRow label="payloadHash" value={result.hashes?.payloadHash ?? null} />
+          <HashRow label="resultHash" value={result.hashes?.resultHash ?? null} />
+          <HashRow label="listingsHash" value={result.hashes?.listingsHash ?? null} />
+        </dl>
+        {result.subject?.href && (
+          <EvidenceLink href={result.subject.href} transition="paper-peel" className="mt-4 inline-flex text-xs font-medium text-[var(--accent)] hover:underline">
+            Open the report →
+          </EvidenceLink>
+        )}
+      </div>
+
+      <div hidden={layer !== "raw"}>
+        <pre className="mt-4 max-h-72 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-xs leading-relaxed text-[var(--text-muted)]">{rawJson}</pre>
+        <button
+          type="button"
+          onClick={copyRaw}
+          className="mt-3 inline-flex min-h-11 items-center text-xs font-medium text-[var(--accent)] hover:underline"
+        >
+          {rawCopied ? "JSON copied" : "Copy verification JSON"}
+        </button>
+      </div>
     </section>
   );
 }
@@ -238,6 +322,19 @@ function VerifyPageInner() {
 
   const attestation = result?.ok && result.memo ? result : null;
 
+  const seamStatus = evidenceResult?.status;
+  const seamTone: SeamTone =
+    seamStatus === "verified" ? "success"
+    : seamStatus === "integrity-only" ? "warning"
+    : seamStatus === "mismatch" || seamStatus === "not-found" || seamStatus === "unverifiable" ? "danger"
+    : result && !result.ok ? "danger"
+    : "accent";
+  const inputHash = /^[a-f0-9]{64}$/i.test(tx.trim()) ? tx.trim().toLowerCase() : undefined;
+  const seamHash = evidenceResult?.hashes?.payloadHash ?? attestation?.memo?.reportHash ?? inputHash;
+  const seamSeed = seedFromString(
+    `${seamStatus ?? (result ? (result.ok ? "ok" : "error") : "idle")}:${seamHash ?? tx.trim()}`,
+  );
+
   return (
     <main className="min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-8 relative enter-up">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-40 overflow-hidden" aria-hidden>
@@ -245,6 +342,14 @@ function VerifyPageInner() {
       </div>
 
       <div className="max-w-[720px] mx-auto relative">
+        <EvidenceTrail
+          active="check"
+          observeHref="/earn"
+          computeHref={evidenceResult?.ok ? evidenceResult.subject?.href : undefined}
+          computeLabel={evidenceResult?.ok && evidenceResult.subject?.label ? evidenceResult.subject.label : "Compute"}
+          sealLabel={seamHash ? `receipt ${seamHash.slice(0, 8)}…${seamHash.slice(-4)}` : "Seal"}
+          className="mb-6"
+        />
         <div className="mb-8">
           <Link href="/" className="text-[var(--text-muted)] text-sm no-underline">
             ← Back to DataBard
@@ -283,6 +388,14 @@ function VerifyPageInner() {
             {loading ? "Verifying…" : "Verify"}
           </button>
         </form>
+
+        <EvidenceSeam
+          height={56}
+          seed={seamSeed}
+          hash={seamHash}
+          tone={seamTone}
+          label={seamStatus ? `Verification · ${seamStatus}` : "Evidence boundary"}
+        />
 
         {/* Loading */}
         {loading && (

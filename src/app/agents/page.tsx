@@ -4,8 +4,11 @@ import { Suspense } from "react";
 import { AgentHealthDemo } from "@/components/agents/AgentHealthDemo";
 import { AgentsPageTracker } from "@/components/agents/AgentsPageTracker";
 import { AgentIntegrationDetails } from "@/components/agents/AgentIntegrationDetails";
+import { AgentContractLens } from "@/components/agents/AgentContractLens";
 import { PixelIcon } from "@/components/dither-kit";
 import { DitherField } from "@/components/editions/DitherField";
+import { EvidenceLink } from "@/components/evidence/EvidenceLink";
+import { EvidenceTrail } from "@/components/evidence/EvidenceTrail";
 import { getLatestIndex } from "@/lib/marketplace-index";
 import { buildMarketplaceSeries, seedFromString } from "@/lib/dither-field";
 
@@ -37,6 +40,13 @@ export default function AgentsPage() {
     <main className="report-surface bg-[var(--bg)] px-5 py-14 sm:py-20">
       <AgentsPageTracker />
       <div className="mx-auto max-w-6xl">
+        <EvidenceTrail
+          active="observe"
+          computeHref="/probe/agent-id"
+          computeLabel="Agent ID index"
+          checkHref="/verify"
+          className="mb-8"
+        />
         <section className="relative isolate">
           <div
             className="pointer-events-none absolute inset-x-0 -inset-y-10 opacity-40 sm:opacity-100 [mask-image:linear-gradient(to_right,transparent_0%,black_48%)]"
@@ -54,15 +64,16 @@ export default function AgentsPage() {
             <p className="enter-up enter-delay-2 mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Listed on OKX.AI — passed platform review, Nov 2026</p>
             <div className="enter-up enter-delay-3 mt-10 grid gap-3 sm:grid-cols-2">
               {[
-                { title: "Check a service before paying", body: "Measure whether a candidate service answers its public interface.", href: "/probe", note: "Free preview", icon: "search", primary: true },
-                { title: "Check your own data", body: "Run a labelled sample health check before connecting a real source.", href: "#try-health-check", note: "Demo data", icon: "check", primary: false },
-                { title: "Verify a report or receipt", body: "Inspect evidence hashes and reproducibility before citing a finding.", href: "/verify", note: "No wallet", icon: "link", primary: false },
-                { title: "Inspect marketplace health", body: "Browse measured service-interface evidence across indexed providers.", href: "/probe/marketplace", note: "Public evidence", icon: "chart", primary: false },
-                { title: "Open Agent ID receipts", body: "Read median-of-five public MCP interface receipts anchored on BNB Chain.", href: "/probe/agent-id", note: "Anchored receipts", icon: "chain", primary: false },
+                { title: "Check a service before paying", body: "Measure whether a candidate service answers its public interface.", href: "/probe", note: "Free preview", icon: "search", primary: true, transition: "agent-scan" },
+                { title: "Check your own data", body: "Run a labelled sample health check before connecting a real source.", href: "#try-health-check", note: "Demo data", icon: "check", primary: false, transition: undefined },
+                { title: "Verify a report or receipt", body: "Inspect evidence hashes and reproducibility before citing a finding.", href: "/verify", note: "No wallet", icon: "link", primary: false, transition: "receipt-scan" },
+                { title: "Inspect marketplace health", body: "Browse measured service-interface evidence across indexed providers.", href: "/probe/marketplace", note: "Public evidence", icon: "chart", primary: false, transition: "agent-scan" },
+                { title: "Open Agent ID receipts", body: "Read median-of-five public MCP interface receipts anchored on BNB Chain.", href: "/probe/agent-id", note: "Anchored receipts", icon: "chain", primary: false, transition: "agent-scan" },
               ].map((item) => (
-                <Link
+                <EvidenceLink
                   key={item.href}
                   href={item.href}
+                  transition={item.transition as "agent-scan" | "receipt-scan" | undefined}
                   className={`group rounded-xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${item.primary ? "border-[var(--accent)]/60 bg-[var(--accent)]/10 sm:col-span-2" : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]/45"}`}
                 >
                   <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)]">
@@ -71,7 +82,7 @@ export default function AgentsPage() {
                   </span>
                   <span className="mt-2 block text-sm font-semibold transition-colors group-hover:text-[var(--accent)]">{item.title}</span>
                   <span className="mt-1 block text-xs leading-relaxed text-[var(--text-muted)]">{item.body}</span>
-                </Link>
+                </EvidenceLink>
               ))}
             </div>
             <p className="enter-up enter-delay-3 mt-3 text-xs leading-relaxed text-[var(--text-muted)]">
@@ -86,6 +97,7 @@ export default function AgentsPage() {
             <h2 id="machine-contract-title" className="text-lg font-bold tracking-tight">What an agent receives</h2>
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">schema-shaped example</p>
           </div>
+          <AgentContractLens>
           <div className="mt-4 grid gap-px overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
             <div className="bg-[var(--surface)] p-4">
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Input</p>
@@ -110,6 +122,7 @@ content-type: application/json
 }`}</pre>
             </div>
           </div>
+          </AgentContractLens>
           <p className="mt-3 max-w-[68ch] text-xs leading-relaxed text-[var(--text-muted)]">
             Values above illustrate the response shape. Verdicts are evidence-scoped: <span className="font-mono">safe_to_pay</span>, <span className="font-mono">caution</span>, <span className="font-mono">avoid</span>, or <span className="font-mono">unknown</span> — never a universal endorsement.
           </p>

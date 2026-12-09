@@ -8,21 +8,28 @@ import type { ReportExampleData } from "@/lib/report-examples";
 import { ReportLink } from "./ReportLink";
 import { HomeDoorLink } from "./HomeDoorLink";
 import { DitherDissolve } from "./DitherDissolve";
+import { useDragIndex } from "@/components/evidence/useDragIndex";
+import { EvidenceLens } from "@/components/evidence/EvidenceLens";
 
 export function ReportExampleSwitcher({ examples }: { examples: ReportExampleData[] }) {
-  const [selected, setSelected] = useState(0);
   const [showEvidence, setShowEvidence] = useState(false);
   const evidenceOpenedFor = useRef(new Set<string>());
   const reduce = useReducedMotion();
   const id = useId();
+  const { index: selected, dragX, dragging, select, handlers } = useDragIndex(
+    examples.length,
+    (nextIndex, via) => {
+      const next = examples[nextIndex];
+      if (!next) return;
+      track("artifact_deck_move", { surface: "landing_example", via, example: next.id });
+      if (via === "button") track("landing_cta_click", { cta: "example_switch", example: next.id });
+    },
+  );
   const example = examples[selected] ?? examples[0];
   if (!example) return null;
 
   function selectExample(index: number) {
-    if (index === selected) return;
-    setSelected(index);
-    const next = examples[index];
-    if (next) track("landing_cta_click", { cta: "example_switch", example: next.id });
+    select(index, "button");
   }
 
   function toggleEvidence() {
@@ -37,7 +44,29 @@ export function ReportExampleSwitcher({ examples }: { examples: ReportExampleDat
   }
 
   return (
-    <article aria-label="Example report" className="paper-doc l-brackets min-w-0 rounded-2xl p-6 sm:p-10">
+    <div className="relative">
+      {/* Next filing peeking behind the active sheet */}
+      {examples.length > 1 && (
+        <div
+          aria-hidden="true"
+          className="artifact-deck__sheet absolute inset-x-1.5 -bottom-1.5 top-2.5 rotate-[0.5deg] rounded-2xl"
+        />
+      )}
+    <article
+      aria-label="Example report"
+      className="paper-doc l-brackets relative min-w-0 touch-pan-y rounded-2xl p-6 sm:p-10"
+      style={{
+        transform: dragX ? `translateX(${dragX * 0.35}px) rotate(${dragX * 0.015}deg)` : undefined,
+        transition: dragging ? "none" : "transform 240ms ease-out",
+      }}
+      {...handlers}
+    >
+      {/* Deck position + affordance hint */}
+      {examples.length > 1 && (
+        <div className="mb-4 flex justify-end font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--paper-muted)]">
+          {String(selected + 1).padStart(2, "0")} / {String(examples.length).padStart(2, "0")} · drag or ← →
+        </div>
+      )}
       {/* One featured finding */}
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -58,12 +87,46 @@ export function ReportExampleSwitcher({ examples }: { examples: ReportExampleDat
               </p>
             </div>
           </div>
-          <h2 className="mt-6 max-w-[26ch] text-2xl font-bold leading-[1.1] tracking-tight sm:text-3xl">
-            {example.headline}
-          </h2>
-          <p className="mt-4 max-w-[62ch] text-sm leading-relaxed text-[var(--paper-muted)] sm:text-[15px]">
-            {example.summary}
-          </p>
+          <EvidenceLens
+            surface="landing_example"
+            toggleLabel="X-ray proof"
+            surfaceContent={
+              <>
+                <h2 className="mt-6 max-w-[26ch] pt-11 text-2xl font-bold leading-[1.1] tracking-tight sm:text-3xl">
+                  {example.headline}
+                </h2>
+                <p className="mt-4 max-w-[62ch] text-sm leading-relaxed text-[var(--paper-muted)] sm:text-[15px]">
+                  {example.summary}
+                </p>
+              </>
+            }
+            evidenceContent={
+              <div className="flex h-full flex-col justify-center gap-2 rounded-xl border border-[var(--paper-line)] bg-[var(--paper-raised)] p-5 pt-11">
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--paper-accent)]">
+                  Filed evidence — {example.name}
+                </p>
+                <dl className="grid grid-cols-3 gap-3">
+                  {[
+                    ["Listings", example.listings.toLocaleString("en-US")],
+                    ["USD rewards", `$${example.usdRewards.toLocaleString("en-US", { maximumFractionDigits: 0 })}`],
+                    ["Submissions", example.submissions.toLocaleString("en-US")],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--paper-muted)]">{label}</dt>
+                      <dd className="mt-1 font-display text-lg font-bold tabular-nums text-[var(--paper-ink)]">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="font-mono text-[10px] text-[var(--paper-muted)]">
+                  Observed {new Date(example.observedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })} · receipt{" "}
+                  <span className="text-[var(--paper-ink)]">{example.receiptHash.slice(0, 10)}…{example.receiptHash.slice(-8)}</span>
+                </p>
+                <p className="text-[11px] leading-relaxed text-[var(--paper-muted)]">
+                  {example.evidenceNote} Unsigned integrity evidence; does not prove source truth.
+                </p>
+              </div>
+            }
+          />
         </motion.div>
       </AnimatePresence>
       <p className="sr-only" role="status">{example.name} report selected</p>
@@ -137,5 +200,6 @@ export function ReportExampleSwitcher({ examples }: { examples: ReportExampleDat
       </div>
       <DitherDissolve trigger={selected} />
     </article>
+    </div>
   );
 }

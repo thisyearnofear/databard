@@ -450,6 +450,15 @@ body > .aurora + * {
   transform: rotate(0.9deg) translateY(3px);
 }
 
+/* Peeking filing sheet behind the active artifact-deck dossier — same paper
+   palette as .paper-stack's offset sheets (the sheet lives outside .paper-doc,
+   so the fallbacks keep the palette when the tokens are undefined). */
+.artifact-deck__sheet {
+  border: 1px solid var(--paper-line, #d9cfb8);
+  background: var(--paper-raised, #f0eadb);
+  box-shadow: 0 10px 24px -12px rgba(8, 4, 16, 0.35);
+}
+
 /* Dither stationery — the registry's static material. Checkerboarded pixels
    at very low contrast, used for section rules and panel grain. Distinct from
    the DitherField landscape: that is grown from data; this is texture. */
@@ -524,4 +533,222 @@ body > .aurora + * {
   bottom: -6px;
   border-right-width: 1.5px;
   border-bottom-width: 1.5px;
+}
+
+/* ── PaperPeel progressive disclosure ────────────────────────────────── */
+.paper-peel {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0.75rem;
+}
+
+.paper-peel__trigger {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  min-height: 44px;
+  width: 100%;
+  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  color: var(--text);
+  background: transparent;
+}
+
+.paper-peel__hint {
+  color: var(--text-muted);
+  transition: color 180ms var(--ease-out);
+}
+
+.paper-peel__trigger:hover .paper-peel__hint,
+.paper-peel.is-open .paper-peel__hint {
+  color: var(--accent);
+}
+
+/* Folded corner cue in bottom-right — opens diagonally when peeled */
+.paper-peel__corner {
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(
+    315deg,
+    color-mix(in srgb, var(--accent) 28%, var(--bg)) 0 49%,
+    color-mix(in srgb, var(--border) 90%, transparent) 49% 52%,
+    transparent 52%
+  );
+  transition: transform 340ms var(--ease-out), opacity 220ms ease;
+}
+
+.paper-peel.is-open .paper-peel__corner {
+  transform: scale(1.65) translate(4px, 4px);
+  opacity: 0.55;
+}
+
+.paper-peel__underlay {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 360ms var(--ease-out);
+}
+
+.paper-peel.is-open .paper-peel__underlay {
+  grid-template-rows: 1fr;
+}
+
+.paper-peel__content {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 1rem;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 240ms ease, transform 320ms var(--ease-out);
+}
+
+.paper-peel.is-open .paper-peel__content {
+  padding-bottom: 1rem;
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-peel__corner,
+  .paper-peel__underlay,
+  .paper-peel__content {
+    transition: none !important;
+  }
+}
+
+/* ── EvidenceLens — local pointer / toggle x-ray inspection ─────────── */
+.evidence-lens {
+  position: relative;
+}
+
+.evidence-lens__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--surface);
+  transition: opacity 180ms var(--ease-out);
+}
+
+.evidence-lens.is-hovering .evidence-lens__overlay {
+  opacity: 1;
+  -webkit-mask-image: radial-gradient(
+    circle 140px at var(--lens-x, 50%) var(--lens-y, 50%),
+    black 0 58%,
+    transparent 82%
+  );
+  mask-image: radial-gradient(
+    circle 140px at var(--lens-x, 50%) var(--lens-y, 50%),
+    black 0 58%,
+    transparent 82%
+  );
+}
+
+.evidence-lens.is-pinned .evidence-lens__overlay {
+  opacity: 1;
+  pointer-events: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.evidence-lens__toggle {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.25rem 0.8rem;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+
+.evidence-lens__toggle:hover,
+.evidence-lens__toggle[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evidence-lens.is-hovering .evidence-lens__overlay {
+    opacity: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .evidence-lens__overlay,
+  .evidence-lens__toggle {
+    transition: none !important;
+  }
+}
+
+/* ── EvidenceStage — intersection/font-gated band entrances ─────────── */
+/* Content is fully visible unless JS arms the stage; armed stages reveal
+   on intersection or a hard fallback timer, and instantly under reduced
+   motion. */
+.evidence-stage.is-armed {
+  opacity: 0.9;
+  transform: translateY(10px);
+  transition: opacity 420ms var(--ease-out), transform 460ms var(--ease-out);
+}
+
+.evidence-stage.is-armed.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evidence-stage.is-armed {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ── Artifact deck — stacked filing edges behind the active sheet ────── */
+.artifact-deck {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.artifact-deck__peek {
+  position: absolute;
+  top: 10px;
+  right: -10px;
+  bottom: 22%;
+  width: 26px;
+  border: 1px solid var(--paper-line);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  background: var(--paper-raised);
+  transform: translateX(0);
+  transition: transform 220ms var(--ease-out);
+  pointer-events: none;
+}
+
+.artifact-deck.is-dragging .artifact-deck__peek {
+  transform: translateX(4px);
+}
+
+.artifact-deck__peek-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center;
+  white-space: nowrap;
 }

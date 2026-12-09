@@ -110,7 +110,7 @@ export function SponsorEdition({ edition, published, showAcquisition = true }: S
       </section>
 
       <div className="mt-6">
-        <ReportEvidenceExplorer evidence={reportEvidence(edition)} />
+        <ReportEvidenceExplorer evidence={reportEvidence(edition)} verifyHref={`/verify?report=${encodeURIComponent(new URL(edition.permalink).pathname)}`} />
       </div>
 
       {/* ── L1 · the story ──────────────────────────────────────── */}

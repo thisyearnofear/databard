@@ -10,6 +10,8 @@ import { PublicationFrame } from "@/components/editions/PublicationFrame";
 import { CopyReportLink } from "@/components/editions/CopyReportLink";
 import { ReportIntegrityStrip } from "@/components/editions/ReportIntegrityStrip";
 import { DitherField } from "@/components/editions/DitherField";
+import { EvidenceSeam } from "@/components/evidence/EvidenceSeam";
+import { EvidenceTrail } from "@/components/evidence/EvidenceTrail";
 import { focusSeriesFromRace, seedFromString } from "@/lib/dither-field";
 
 export const revalidate = 3600;
@@ -71,8 +73,26 @@ export default async function EarnSponsorPage({ params }: PageProps) {
 
 
   return (
-    <main className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-6 sm:py-8" id="main-content">
+    <main
+      className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-6 sm:py-8"
+      id="main-content"
+      data-evidence-subject={`/earn/${slug}`}
+      {...(edition ? {
+        "data-evidence-hash": edition.receipt.payloadHash,
+        "data-evidence-observed": edition.observedAt,
+        "data-evidence-source": edition.source,
+      } : {})}
+    >
       <div className="max-w-6xl mx-auto">
+        <EvidenceTrail
+          active="compute"
+          observeHref="/earn"
+          computeLabel={name}
+          sealLabel={edition ? `receipt ${edition.receipt.payloadHash.slice(0, 8)}…${edition.receipt.payloadHash.slice(-4)}` : "receipt"}
+          sealHref={`/earn/${slug}?layer=receipt`}
+          checkHref={`/verify?report=${encodeURIComponent(`/earn/${slug}`)}`}
+          className="mb-4"
+        />
         <Link
           href="/earn"
           className="inline-flex items-center py-1.5 font-mono text-xs text-[var(--text-muted)] no-underline hover:text-[var(--text)]"
@@ -116,6 +136,16 @@ export default async function EarnSponsorPage({ params }: PageProps) {
 
         {edition && (
           <ReportIntegrityStrip edition={edition} slug={slug} published={Boolean(published)} />
+        )}
+
+        {edition && (
+          <EvidenceSeam
+            height={56}
+            seed={seedFromString(edition.receipt.payloadHash)}
+            hash={edition.receipt.payloadHash}
+            static={Boolean(published)}
+            label="Receipt boundary"
+          />
         )}
 
         {loadError && <p className="mt-8 text-sm text-[var(--danger)]">{loadError}</p>}

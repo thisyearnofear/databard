@@ -128,6 +128,12 @@ Public-accounting brand surfaces:
 - `home_door_click` — selected reports/agents/connect doorway (meta: door)
 - `report_integrity_open` — opened integrity details on a report page
 
+Evidence instrument interactions:
+- `evidence_layer_switch` — switched the `?layer=` inspection depth (meta: surface, layer, via=click|keyboard)
+- `evidence_lens_toggle` — toggled the x-ray inspection lens (meta: surface, mode=pointer|toggle)
+- `evidence_peel_open` — opened a paper-peel disclosure section (meta: surface, section)
+- `artifact_deck_move` — moved the artifact deck (meta: surface, via=drag|button|keyboard, example)
+
 ### Adding new events
 1. Add the event type to `EVENT_TYPES` in `src/lib/events.ts`
 2. Call `track("event_name", { meta_key: "value" })` at the right point in the UI

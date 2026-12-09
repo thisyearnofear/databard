@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { EvidenceLink } from "@/components/evidence/EvidenceLink";
+import { PaperPeel } from "@/components/evidence/PaperPeel";
 import type { EarnEdition } from "@/lib/superteam-earn";
 import { PixelIcon } from "@/components/dither-kit";
 import { track } from "@/lib/track";
@@ -10,14 +11,17 @@ export function ReportIntegrityStrip({
   edition,
   slug,
   published,
+  verifyReportPath,
 }: {
   edition: EarnEdition;
   slug: string;
   published: boolean;
+  /** Report path handed to /verify — defaults to the edition's /earn/[slug] route. */
+  verifyReportPath?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const hash = edition.receipt.payloadHash;
-  const verifyHref = `/verify?report=${encodeURIComponent(`/earn/${slug}`)}`;
+  const verifyHref = `/verify?report=${encodeURIComponent(verifyReportPath ?? `/earn/${slug}`)}`;
 
   async function copyHash() {
     try {
@@ -45,14 +49,16 @@ export function ReportIntegrityStrip({
             {published ? "Pinned at publication" : "Live preview"} · observed {new Date(edition.observedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })} · receipt{" "}
             <span className="font-mono text-[var(--text)]">{hash.slice(0, 10)}…{hash.slice(-8)}</span>
           </p>
-          <details className="mt-1 max-w-[68ch] text-[11px] leading-relaxed text-[var(--text-muted)]">
-            <summary className="cursor-pointer select-none text-[var(--text)]/75 underline decoration-[var(--border)] underline-offset-4">
-              Scope and limits
-            </summary>
-            <p className="mt-1">
+          <PaperPeel
+            label="Scope and limits"
+            surface="report_integrity"
+            section="scope_limits"
+            className="mt-2 max-w-[68ch]"
+          >
+            <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
               Unsigned integrity evidence; deterministic replay depends on a retained input preimage. It does not prove source truth, authenticate the issuer, or anchor this report on-chain.
             </p>
-          </details>
+          </PaperPeel>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
@@ -62,14 +68,15 @@ export function ReportIntegrityStrip({
           >
             {copied ? "Copied" : "Copy receipt hash"}
           </button>
-          <Link
+          <EvidenceLink
             href={verifyHref}
+            transition="receipt-scan"
             onClick={() => track("report_integrity_open", { slug, state: published ? "published" : "preview" })}
             className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-vivid)]"
           >
             Check evidence
             <PixelIcon name="arrowUpRight" size={11} />
-          </Link>
+          </EvidenceLink>
         </div>
       </div>
     </section>

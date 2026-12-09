@@ -5,6 +5,10 @@ import { Gauge, PixelIcon } from "@/components/dither-kit";
 import { PROBE_RECEIPT_PUBLISH_TXS, PROBE_RECEIPT_REGISTRY_URL, bscscanTxUrl } from "@/lib/probe-receipt-chain";
 import { receiptReplicationCommand } from "@/lib/probe-receipt";
 import { ProbeRequestHelper } from "@/components/probe/ProbeRequestHelper";
+import { EvidenceSeam } from "@/components/evidence/EvidenceSeam";
+import { AgentIdReceiptInstrument } from "@/components/probe/AgentIdReceiptInstrument";
+import { EvidenceTrail } from "@/components/evidence/EvidenceTrail";
+import { seedFromString } from "@/lib/dither-field";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -37,10 +41,20 @@ export function AgentIdReceiptDetailView({
 
   return (
     <>
+      <EvidenceTrail
+        active="seal"
+        observeHref="/agents"
+        computeHref="/probe/agent-id"
+        sealLabel={`${receipt.evidenceHash.slice(0, 8)}…${receipt.evidenceHash.slice(-4)}`}
+        checkHref="/verify"
+        className="mb-4"
+      />
       <Link href="/probe/agent-id" className="inline-flex items-center py-1.5 font-mono text-xs text-[var(--text-muted)] no-underline hover:text-[var(--text)]">
         ← Agent ID service index
       </Link>
 
+      <AgentIdReceiptInstrument
+        claim={<>
       <section className="mt-6 border border-[var(--border)] bg-[var(--surface)] px-5 py-6" aria-labelledby="receipt-title">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -66,16 +80,6 @@ export function AgentIdReceiptDetailView({
         </div>
       </section>
 
-      <ProbeRequestHelper
-        presets={[{
-          service: receipt.service,
-          subjectUri: receipt.subjectUri,
-          subjectHash: receipt.subjectHash,
-        }]}
-        initialSubjectUri={receipt.subjectUri}
-        surface="receipt"
-        fixedSubject
-      />
 
       <section className="mt-8" aria-labelledby="measurement">
         <h2 id="measurement" className="flex items-center gap-2 text-sm font-semibold">
@@ -110,7 +114,8 @@ export function AgentIdReceiptDetailView({
           </p>
         </div>
       </section>
-
+        </>}
+        method={<>
       <section className="mt-8" aria-labelledby="score-breakdown">
         <h2 id="score-breakdown" className="text-sm font-semibold">Score breakdown</h2>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -128,6 +133,18 @@ export function AgentIdReceiptDetailView({
         )}
       </section>
 
+      <section className="mt-8 border border-[var(--border)] bg-[var(--surface)] px-5 py-5" aria-labelledby="caveats">
+        <h2 id="caveats" className="text-sm font-semibold">Scope and caveats</h2>
+        <ul className="mt-3 flex flex-col gap-2 text-xs leading-relaxed text-[var(--text-muted)]">
+          {evidence.methodology.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}
+        </ul>
+        <p className="mt-4 text-xs leading-relaxed text-[var(--text-muted)]">
+          Methodology <code>{evidence.methodology.version}</code> · runner <code>{evidence.methodology.runner}</code> · scorer{" "}
+          <code>{evidence.methodology.scorer}</code> · payments allowed: {evidence.methodology.paymentsAllowed ? "yes" : "no"}
+        </p>
+      </section>
+        </>}
+        receipt={<>
       <section className="mt-8 border border-[var(--border)] bg-[var(--surface)] px-5 py-5" aria-labelledby="verification">
         <h2 id="verification" className="flex items-center gap-2 text-sm font-semibold">
           <PixelIcon name="check" size={14} className="text-[var(--accent)]" />
@@ -171,7 +188,8 @@ export function AgentIdReceiptDetailView({
           </a>
         </div>
       </section>
-
+        </>}
+        raw={<>
       <section className="mt-8" aria-labelledby="replicate">
         <h2 id="replicate" className="text-sm font-semibold">Replicate the interface check</h2>
         <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
@@ -180,18 +198,29 @@ export function AgentIdReceiptDetailView({
           anchored receipt. Review the destination before running the command and use an isolated, unprivileged environment.
         </p>
         <pre className="mt-3 overflow-x-auto border border-[var(--border)] bg-[var(--surface)] p-4 font-mono text-[11px] leading-relaxed text-[var(--text)]">{curlCommand}</pre>
+        <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Canonical evidence JSON</p>
+        <pre className="mt-2 max-h-80 overflow-auto border border-[var(--border)] bg-[var(--surface)] p-4 font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">{JSON.stringify(evidence, null, 2)}</pre>
       </section>
+        </>}
+      />
 
-      <section className="mt-8 border border-[var(--border)] bg-[var(--surface)] px-5 py-5" aria-labelledby="caveats">
-        <h2 id="caveats" className="text-sm font-semibold">Scope and caveats</h2>
-        <ul className="mt-3 flex flex-col gap-2 text-xs leading-relaxed text-[var(--text-muted)]">
-          {evidence.methodology.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}
-        </ul>
-        <p className="mt-4 text-xs leading-relaxed text-[var(--text-muted)]">
-          Methodology <code>{evidence.methodology.version}</code> · runner <code>{evidence.methodology.runner}</code> · scorer{" "}
-          <code>{evidence.methodology.scorer}</code> · payments allowed: {evidence.methodology.paymentsAllowed ? "yes" : "no"}
-        </p>
-      </section>
+      <EvidenceSeam
+        height={56}
+        seed={seedFromString(receipt.evidenceHash)}
+        hash={receipt.evidenceHash}
+        label="Receipt boundary"
+      />
+
+      <ProbeRequestHelper
+        presets={[{
+          service: receipt.service,
+          subjectUri: receipt.subjectUri,
+          subjectHash: receipt.subjectHash,
+        }]}
+        initialSubjectUri={receipt.subjectUri}
+        surface="receipt"
+        fixedSubject
+      />
 
       <section className="mt-8 border border-[var(--border)] bg-[var(--surface)] px-5 py-5" aria-labelledby="badge">
         <h2 id="badge" className="text-sm font-semibold">README badge</h2>

@@ -42,7 +42,14 @@ export default async function AgentIdReceiptPage({
   void recordEvent("agent_id_receipt_view", { service: receipt.slug });
 
   return (
-    <main className="report-surface enter-up min-h-screen bg-[var(--bg)] px-4 py-10 text-[var(--text)]" id="main-content">
+    <main
+      className="report-surface enter-up min-h-screen bg-[var(--bg)] px-4 py-10 text-[var(--text)]"
+      id="main-content"
+      data-evidence-subject={receipt.subjectUri}
+      data-evidence-hash={receipt.evidenceHash}
+      data-evidence-observed={new Date(receipt.checkedAt * 1000).toISOString()}
+      data-evidence-source={receipt.evidence.subject.endpoint}
+    >
       <div className="mx-auto max-w-[720px]">
         <AgentIdReceiptDetailView receipt={receipt} publicBase={PUBLIC_BASE} />
       </div>

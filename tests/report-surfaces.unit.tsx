@@ -14,6 +14,9 @@ import { AgentIdReceiptDetailView } from "../src/components/probe/AgentIdReceipt
 import { ReportIntegrityStrip } from "../src/components/editions/ReportIntegrityStrip";
 import { createProbeReceiptArtifact, type ProbeReceiptEvidence } from "../src/lib/probe-receipt";
 import type { AgentIdReceipt } from "../src/lib/agent-id-receipts";
+import { PaperPeel } from "../src/components/evidence/PaperPeel";
+import { EvidenceLens } from "../src/components/evidence/EvidenceLens";
+import { EvidenceLayerBar } from "../src/components/evidence/EvidenceLayerBar";
 import pokterEvidenceJson from "../public/probe/receipts/pokter-mcp-d9d34398da.json";
 
 it("renders a real initial report, native selectors and a matching report link", () => {
@@ -32,6 +35,53 @@ it("renders a real initial report, native selectors and a matching report link",
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /Snapshot data/);
   assert.match(html, /Evidence/);
+});
+
+it("the artifact deck exposes its filing index and an x-ray proof lens", () => {
+  const examples = [
+    { id: "jupiter", name: "Jupiter", href: "/earn/jupiter", observedAt: "2026-09-17T00:00:00Z",
+      source: "snapshot" as const, headline: "Fixture headline", summary: "Fixture summary",
+      listings: 2, usdRewards: 50, submissions: 5, evidenceNote: "Fixture attribution",
+      receiptHash: "a".repeat(64) },
+    { id: "tensor", name: "Tensor", href: "/earn/tensor", observedAt: "2026-09-17T00:00:00Z",
+      source: "snapshot" as const, headline: "Other headline", summary: "Other summary",
+      listings: 3, usdRewards: 60, submissions: 6, evidenceNote: "Fixture attribution",
+      receiptHash: "b".repeat(64) },
+  ];
+  const html = renderToStaticMarkup(<ReportExampleSwitcher examples={examples} />);
+  assert.match(html, /01 \/ 02 · drag or ← →/);
+  assert.match(html, /X-ray proof/);
+  assert.match(html, /Fixture headline/);
+  assert.match(html, /Integrity receipt/);
+  assert.match(html, /aria-pressed="true"/);
+});
+
+it("PaperPeel renders collapsed with its label and content in SSR", () => {
+  const html = renderToStaticMarkup(
+    <PaperPeel label="Scope and limits" surface="test" section="test"><p>inside the peel</p></PaperPeel>,
+  );
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /Scope and limits/);
+  assert.match(html, /inside the peel/);
+});
+
+it("EvidenceLens renders the surface content and a released toggle in SSR", () => {
+  const html = renderToStaticMarkup(
+    <EvidenceLens surface="test" toggleLabel="X-ray proof" surfaceContent={<p>surface copy</p>} evidenceContent={<p>proof copy</p>} />,
+  );
+  assert.match(html, /aria-pressed="false"/);
+  assert.match(html, /X-ray proof/);
+  assert.match(html, /surface copy/);
+  assert.match(html, /proof copy/);
+});
+
+it("EvidenceLayerBar renders the default layer pressed with key hints", () => {
+  const html = renderToStaticMarkup(<EvidenceLayerBar surface="test" />);
+  assert.match(html, /aria-pressed="true"[^>]*>\s*<span[^>]*>\[1\]<\/span>\s*Finding/);
+  assert.match(html, /\[2\]/);
+  assert.match(html, /\[3\]/);
+  assert.match(html, /\[4\]/);
+  assert.match(html, /Copy layer link/);
 });
 
 it("the free health example starts with explicit scope and no fabricated results", () => {
@@ -169,6 +219,11 @@ it("Agent ID index leads with measured evidence, verified-registry state and hon
 
 it("Agent ID receipt detail carries hashes, samples, replication and badge evidence", () => {
   const html = renderToStaticMarkup(<AgentIdReceiptDetailView receipt={pokterReceipt} publicBase="https://databard.persidian.com" />);
+  assert.match(html, /aria-label="Evidence layers"/);
+  assert.match(html, /\[1\]/);
+  assert.match(html, /\[4\]/);
+  assert.match(html, /Copy layer link/);
+  assert.match(html, /Canonical evidence JSON/);
   assert.match(html, /Hash verification/);
   assert.match(html, /subjectHash/);
   assert.match(html, /contentHash · sha256\(canonical JSON bytes\)/);

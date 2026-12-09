@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { EvidenceLink } from "@/components/evidence/EvidenceLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { DitherAvatar } from "@/components/dither-kit";
 
@@ -22,7 +22,7 @@ export function PublicReportHeader() {
   return (
     <header className="border-b border-[var(--border)] bg-[var(--bg)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
-        <Link
+        <EvidenceLink
           href="/"
           className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           aria-label="DataBard home"
@@ -31,17 +31,17 @@ export function PublicReportHeader() {
           <span className="font-display text-sm font-bold tracking-tight text-[var(--text)]">
             DataBard
           </span>
-        </Link>
+        </EvidenceLink>
         <nav aria-label="Reports navigation" className="flex min-w-0 flex-wrap items-center justify-end gap-1">
           {items.map((item) => (
-            <Link
+            <EvidenceLink
               key={item.href}
               href={item.href}
               aria-current={item.active ? "page" : undefined}
               className={`${linkClass(item.active)}${item.extra ? ` ${item.extra}` : ""}`}
             >
               {item.label}
-            </Link>
+            </EvidenceLink>
           ))}
           <ThemeToggle />
         </nav>

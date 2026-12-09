@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { EvidenceLink } from "@/components/evidence/EvidenceLink";
 import type { ReactNode } from "react";
 import { track } from "@/lib/track";
 
@@ -16,8 +16,8 @@ export function HomeDoorLink({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className={className} onClick={() => track("home_door_click", { door })}>
+    <EvidenceLink href={href} className={className} onClick={() => track("home_door_click", { door })}>
       {children}
-    </Link>
+    </EvidenceLink>
   );
 }

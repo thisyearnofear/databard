@@ -87,6 +87,11 @@ export const EVENT_TYPES = [
   "verification_copy_hash",    // copied a receipt/hash from verification UI
   "home_door_click",           // selected reports/agents/connect doorway (meta: door)
   "report_integrity_open",     // opened integrity details on a report page
+  // Evidence instrument interactions
+  "evidence_layer_switch",     // switched the ?layer= inspection depth (meta: surface, layer, via=click|keyboard)
+  "evidence_lens_toggle",      // toggled the x-ray inspection lens (meta: surface, mode=pointer|toggle)
+  "evidence_peel_open",        // opened a paper-peel disclosure section (meta: surface, section)
+  "artifact_deck_move",        // moved the artifact deck (meta: surface, via=drag|button|keyboard, example)
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

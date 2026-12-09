@@ -5,6 +5,10 @@ import { PixelIcon } from "@/components/dither-kit";
 import { PROBE_RECEIPT_REGISTRY_ADDRESS, PROBE_RECEIPT_REGISTRY_URL } from "@/lib/probe-receipt-chain";
 import { ProbeRequestHelper } from "@/components/probe/ProbeRequestHelper";
 import type { ProbeRequestLoopRecord, ProbeRequestLoopStatus } from "@/lib/probe-request-loop";
+import { EvidenceSeam } from "@/components/evidence/EvidenceSeam";
+import { EvidenceTrail } from "@/components/evidence/EvidenceTrail";
+import { PaperPeel } from "@/components/evidence/PaperPeel";
+import { seedFromString } from "@/lib/dither-field";
 
 function formatUtc(timestampSeconds: number): string {
   return new Date(timestampSeconds * 1000).toUTCString();
@@ -43,6 +47,15 @@ export function AgentIdIndexView({
 
   return (
     <>
+      <EvidenceTrail
+        active="compute"
+        observeHref="/agents"
+        computeLabel="Agent ID index"
+        sealLabel="BNB registry"
+        sealHref={PROBE_RECEIPT_REGISTRY_URL}
+        checkHref="/verify"
+        className="mb-4"
+      />
       <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-[var(--border)] pb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
         <span>Public accounting — Agent ID services</span>
         <span>Measured evidence · verified BNB registry</span>
@@ -57,13 +70,12 @@ export function AgentIdIndexView({
         {receipts.length} public MCP interfaces measured with median-of-5 <code>tools/list</code> checks.
         Latest observation: {latestCheckedAt ? formatUtc(latestCheckedAt) : "the first validation run"}.
       </p>
-      <details className="mt-3 border border-[var(--border)] bg-[var(--surface)] px-4 py-2">
-        <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">Scope and limits</summary>
+      <PaperPeel label="Scope and limits" surface="agent_id_index" section="scope_limits" className="mt-3">
         <p className="pb-3 text-xs leading-relaxed text-[var(--text-muted)]">
           Every hash-linked receipt below is interface-health evidence — not a review, not an endorsement,
           and not proof of paid-output correctness. The checks do not invoke paid tools.
         </p>
-      </details>
+      </PaperPeel>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -125,6 +137,13 @@ export function AgentIdIndexView({
           ))}
         </ol>
       </section>
+
+      <EvidenceSeam
+        height={56}
+        seed={seedFromString(receipts[0]?.evidenceHash ?? "agent-id-index-seam")}
+        hash={receipts[0]?.evidenceHash}
+        label="Receipt boundary"
+      />
 
       <section className="mt-6 border border-[var(--success)]/40 bg-[var(--success)]/10 px-5 py-4" aria-labelledby="registry-state">
         <h2 id="registry-state" className="flex items-center gap-2 text-sm font-semibold">

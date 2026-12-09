@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { EvidenceLink } from "@/components/evidence/EvidenceLink";
 import type { ReactNode } from "react";
 import { track } from "@/lib/track";
 
@@ -19,12 +19,12 @@ export function ReportLink({
   children: ReactNode;
 }) {
   return (
-    <Link
+    <EvidenceLink
       href={href}
       className={className}
       onClick={() => track("landing_cta_click", { cta, surface })}
     >
       {children}
-    </Link>
+    </EvidenceLink>
   );
 }
