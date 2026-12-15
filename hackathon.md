@@ -13,11 +13,11 @@
 - **Auth:** none
 - **AI models:** venice-uncensored, openai/gpt-oss-20b (NVIDIA NIM), claude-opus-4-7; Beam-1.0-501B-A23B via Reflection/OpenRouter/HF (opt-in); ElevenLabs TTS
 - **Started:** 2026-04-17T12:48:04Z
-- **Last updated:** 2026-12-15T19:35:44Z
+- **Last updated:** 2026-12-15T21:28:29Z
 
 ## Partner evidence
 
-- **Convex:** `findings` registry schema + indexes, public list/get queries, secret-guarded ingest/remove mutations, public `/registry/findings` HTTP action; Next.js reads via `ConvexHttpClient` with file-store fallback (`convex/schema.ts`, `convex/findings.ts`, `convex/http.ts`, `src/lib/convex-registry.ts`)
+- **Convex:** `findings` registry schema + indexes, public list/get queries, secret-guarded ingest/remove mutations, public `/registry/findings` HTTP action; Next.js reads via plain HTTP `/api/query` calls with file-store fallback, live in production (`convex/schema.ts`, `convex/findings.ts`, `convex/http.ts`, `src/lib/convex-registry.ts`)
 - **Sentry:** error monitoring wired into the Next.js app; active only when `NEXT_PUBLIC_SENTRY_DSN` is set (`sentry.client.config.ts`, `sentry.server.config.ts`, `next.config.mjs`, `package.json`)
 
 ## Log
@@ -42,3 +42,11 @@ rows, falling back to the file store (`convex/`, `src/lib/convex-registry.ts`,
 `src/app/api/probe/verdicts/refresh/route.ts`,
 `src/app/probe/verdicts/page.tsx`). Convex features: schema, tables, indexes,
 queries, mutations, HTTP actions.
+
+### 2026-12-15 - working tree
+Registry went live in production: `NEXT_PUBLIC_CONVEX_URL` + `INGEST_SECRET`
+set in the prod env, standalone deploy shipped (Convex client calls use the
+plain HTTP API — the `convex` package stays a devDependency to protect the
+bundle-size guard), and all 11 published probe verdicts were backfilled into
+the registry. `/probe/verdicts` now serves the Convex record; the public
+`GET /registry/findings` HTTP action answers agent reads.

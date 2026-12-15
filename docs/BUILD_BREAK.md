@@ -87,14 +87,17 @@ pipeline, or payments — none justify a port inside the event window.
 
 Decision gates (mirroring the Binance Agent ID discipline in PLAN.md):
 
-0. **Status 2026-12-15:** gate-1 prerequisites landed early — spec written
-   (`CONVEX_REGISTRY.md`), Convex project `databard` created (dev deployment
-   `earnest-snail-607`), `findings` schema + queries/mutations + public HTTP
-   route shipped, probe-verdicts dual-write + Convex-first read live in
-   working tree. Still needed before any submission: commit the work, set
-   prod env (`NEXT_PUBLIC_CONVEX_URL`, `INGEST_SECRET`) on the PM2 host,
-   backfill at least one verdict into Convex (`hackathon.md` already started
-   at repo root; buildbreak skill installed at `.agents/skills/buildbreak/`).
+0. **Status 2026-12-15 (later):** all gate-1 prerequisites now live in
+   **production** — spec (`CONVEX_REGISTRY.md`), Convex project `databard`
+   (dev deployment `earnest-snail-607`), `findings` schema + queries/
+   mutations + public HTTP route, verdicts dual-write, Convex-first read,
+   prod env set, all 11 published verdicts backfilled, deployed to
+   databard.persidian.com. `hackathon.md` committed at repo root;
+   buildbreak skill installed. Two build fixes along the way: Convex calls
+   use the plain HTTP API (client package would have blown the bundle
+   guard), and `assets/` source WAVs are excluded from standalone tracing.
+   Week 1 submission is now *possible* — remaining question is whether the
+   surface is worth a weekly slot yet.
 1. **By Sun 2026-12-20 (Week 1 close):** no-go unless a scoped Convex surface
    is already specced *and* a Convex dev deployment exists. Week 1 is very
    likely a write-off — that's acceptable; re-entry is allowed.
