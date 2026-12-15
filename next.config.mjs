@@ -41,6 +41,7 @@ const nextConfig = {
       "./screenshots-review-v2/**/*",
       "./examples/**/*",
       "./datahub-contribution/**/*",
+      "./assets/**/*",
       "./data/**/*",
       "./.databard/**/*",
       "./tsconfig.tsbuildinfo",
