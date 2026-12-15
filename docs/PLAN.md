@@ -70,6 +70,18 @@ any official submission is owner-only, cheap visibility and must state the
 adoption state honestly. Return to Phase 11 edition-loop proof after the
 deadline.
 
+Second timeboxed candidate (opened Dec 15): **Build Break** (buildbreak.sh),
+Convex's five-week partner-stack event running Dec 14 → Jan 15 with $18k+
+in prizes and weekly re-entry allowed. Fit is medium as a distribution bet,
+medium-low as a product bet — Convex is effectively mandatory and our store
+is file-based, so only a scoped, mission-aligned surface qualifies: the
+leading candidate is a Convex-backed public registry of verifiable findings
+(Phase 10), not a store migration. Gates and kill criteria live in
+[`BUILD_BREAK.md`](BUILD_BREAK.md): decide by the Week 1 close (Dec 20),
+first realistic submission window is Week 2–3, and all hackathon work stops
+by Jan 3 if the Convex read-path isn't serving production. Phase 11 remains
+the plan of record; Build Break may not displace its interviews or outreach.
+
 ## History (compressed)
 
 | Phase | Era | Outcome |

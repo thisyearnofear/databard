@@ -1,0 +1,44 @@
+# Hackathon log
+
+- **Project:** DataBard
+- **Event:** Build Break
+- **What it does:** Turns public data into public accounting — dated, receipted reports people share, plus agent-callable A2MCP tools with x402 payment.
+- **Live app:** https://databard.persidian.com
+- **Repo:** https://github.com/thisyearnofear/databard
+- **Frontend:** Other (Next.js standalone on PM2)
+- **Convex deployment:** https://earnest-snail-607.convex.cloud (dev)
+- **Components:** none
+- **Partner stack:** convex, sentry
+- **Convex features:** schema, tables, indexes, queries, mutations, HTTP actions
+- **Auth:** none
+- **AI models:** venice-uncensored, openai/gpt-oss-20b (NVIDIA NIM), claude-opus-4-7; Beam-1.0-501B-A23B via Reflection/OpenRouter/HF (opt-in); ElevenLabs TTS
+- **Started:** 2026-04-17T12:48:04Z
+- **Last updated:** 2026-12-15T19:35:44Z
+
+## Partner evidence
+
+- **Convex:** `findings` registry schema + indexes, public list/get queries, secret-guarded ingest/remove mutations, public `/registry/findings` HTTP action; Next.js reads via `ConvexHttpClient` with file-store fallback (`convex/schema.ts`, `convex/findings.ts`, `convex/http.ts`, `src/lib/convex-registry.ts`)
+- **Sentry:** error monitoring wired into the Next.js app; active only when `NEXT_PUBLIC_SENTRY_DSN` is set (`sentry.client.config.ts`, `sentry.server.config.ts`, `next.config.mjs`, `package.json`)
+
+## Log
+
+### before Build Break
+DataBard began as an AI data analyst: connect a source (dbt, catalogs, Dune,
+subgraphs, DataHub, Monid), get a two-voice audio briefing. It grew viral
+share surfaces (/roast, /league, score cards), Solana/verify demo work, and
+then pivoted to public accounting — /earn editions, the Probe
+service-quality oracle, and A2MCP tools (health-check free, briefing $1 x402,
+probe $0.25) listed on OKX.AI. Most recent pre-event work: evidence
+instrument primitives and Phase 11 edition outreach prep.
+
+### 2026-12-15 - working tree
+Created the Convex project `databard` (cloud dev deployment) and built the
+first registry surface: an insert-only `findings` table for published,
+dated, receipted artifacts, with public list/get queries, INGEST_SECRET-guarded
+ingest/remove mutations, and a public `GET /registry/findings` HTTP action.
+Probe verdict publishes now dual-write into the registry with a canonical
+SHA-256 receipt hash, and `/probe/verdicts` reads from Convex when it has
+rows, falling back to the file store (`convex/`, `src/lib/convex-registry.ts`,
+`src/app/api/probe/verdicts/refresh/route.ts`,
+`src/app/probe/verdicts/page.tsx`). Convex features: schema, tables, indexes,
+queries, mutations, HTTP actions.

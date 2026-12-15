@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { loadVerdicts, type PublishedVerdict } from "@/lib/probe-verdicts";
+import { loadVerdicts, isVerdict, type PublishedVerdict } from "@/lib/probe-verdicts";
+import { listFindings } from "@/lib/convex-registry";
 import { getPageviewCount } from "@/lib/pageviews";
 import { ResultCard } from "@/components/probe/ResultCard";
 
@@ -8,8 +9,25 @@ export const dynamic = "force-dynamic";
 
 const PUBLIC_BASE = (process.env.NEXT_PUBLIC_URL || "https://databard.persidian.com").replace(/\/$/, "");
 
+/**
+ * Registry read path (docs/CONVEX_REGISTRY.md): prefer the Convex public
+ * registry once it has verdicts; fall back to the file store until the
+ * dual-write backfills it (or when Convex isn't configured).
+ */
+async function loadDisplayVerdicts(): Promise<PublishedVerdict[]> {
+  const findings = await listFindings({ kind: "verdict", limit: 50, withPayload: true });
+  if (findings && findings.length > 0) {
+    const verdicts = findings
+      .map((f) => f.payload)
+      .filter(isVerdict)
+      .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
+    if (verdicts.length > 0) return verdicts;
+  }
+  return loadVerdicts();
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const verdicts = await loadVerdicts();
+  const verdicts = await loadDisplayVerdicts();
   const latest = verdicts[0];
   const description = latest
     ? `${verdicts.length} published verdict${verdicts.length === 1 ? "" : "s"} — latest ${new Date(latest.generatedAt).toUTCString()}: ${latest.summary}`
@@ -33,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function VerdictsPage() {
-  const [verdicts, views] = await Promise.all([loadVerdicts(), getPageviewCount("/probe/verdicts")]);
+  const [verdicts, views] = await Promise.all([loadDisplayVerdicts(), getPageviewCount("/probe/verdicts")]);
 
   return (
     <main className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-10" id="main-content">

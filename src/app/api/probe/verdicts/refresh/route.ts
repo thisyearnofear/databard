@@ -9,6 +9,8 @@ import {
   type PublishedVerdict,
 } from "@/lib/probe-verdicts";
 import { recordEvent } from "@/lib/events";
+import { hashEvidence } from "@/lib/evidence-receipt";
+import { ingestFinding } from "@/lib/convex-registry";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -85,6 +87,27 @@ export async function POST(req: NextRequest) {
     };
 
     await appendVerdict(verdict);
+    // Dual-write to the Convex public registry (docs/CONVEX_REGISTRY.md).
+    // No-ops when Convex/INGEST_SECRET isn't configured; never throws.
+    void ingestFinding({
+      kind: "verdict",
+      slug: verdict.id,
+      subject: "agent-services",
+      title: `Probe verdict ${verdict.id}: ${verdict.topPick ?? "no top pick"}`,
+      computedAt: Date.parse(verdict.generatedAt),
+      publishedAt: Date.now(),
+      receiptHash: hashEvidence(verdict),
+      sourceHash: hashEvidence({
+        question,
+        candidates: DEFAULT_CANDIDATES.map((c) => c.endpoint),
+      }),
+      payload: verdict,
+      meta: {
+        candidates: verdict.candidates,
+        topPick: verdict.topPick,
+        reachable: verdict.ranked.filter((r) => r.reachable).length,
+      },
+    });
     void recordEvent("verdict_publish", {
       candidates: String(ranked.length),
       top: String(verdict.topPick ?? "none").slice(0, 120),

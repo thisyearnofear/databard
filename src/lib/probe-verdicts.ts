@@ -90,7 +90,7 @@ export interface PublishedVerdict {
 const VERDICTS_FILE = getDataPath("probe-verdicts.json");
 const MAX_VERDICTS = 50;
 
-function isVerdict(v: unknown): v is PublishedVerdict {
+export function isVerdict(v: unknown): v is PublishedVerdict {
   const o = v as PublishedVerdict;
   return Boolean(
     o && typeof o.id === "string" && typeof o.generatedAt === "string" && Array.isArray(o.ranked),

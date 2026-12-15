@@ -147,6 +147,7 @@ Scheduled digest emails use `src/lib/notifications.ts`. Two methods:
 - Neither set — dev mode (logs and skips)
 
 ## Key Files
+- `convex/` + `src/lib/convex-registry.ts` — Convex public registry of verifiable findings (Build Break surface, `docs/CONVEX_REGISTRY.md`); verdicts dual-write on publish, `/probe/verdicts` reads Convex-first with file fallback
 - `src/lib/events.ts` — event ledger (whitelist, storage, stats)
 - `src/lib/track.ts` — client-side track() function (first-touch `src`/`med`/`cmp` attribution from UTMs/referrer)
 - `src/lib/share.ts` — UTM tagging for outbound share links (virality ladder in `docs/GTM.md`); canonical permalinks stay clean
@@ -234,6 +235,8 @@ Dark-first. An inline pre-hydration script in `layout.tsx` reads `localStorage["
 - `docs/OKX_DEV_DAY_2026.md` — OKX Dev Day 2026 hackathon: DataBard Probe (agent-service quality oracle on X Layer)
 - `docs/ANNA_PROGRAM.md` — Anna review feedback (v0.1.1 rejected, app id 939); `docs/CONTACT_IMPORT_PILOT.md` — independent web experiment and five-user decision gate
 - `docs/BEAM.md` — Beam × HF $20k competition (deadline Mon Nov 2): benchmark entry plan + Beam access routes (all wired in `src/lib/llm-providers.ts` as `reflection`/`openrouter`/`hf` providers, off the default chain)
+- `docs/BUILD_BREAK.md` — Build Break (buildbreak.sh) Convex partner-stack event Dec 14 → Jan 15: gated entry candidate; only a scoped mission-aligned Convex surface (public registry of findings, Phase 10) qualifies; gates in the doc
+- `docs/CONVEX_REGISTRY.md` — spec for the candidate Convex surface: insert-only `findings` table, read-replica write path, phasing vs. Build Break gates (spec only, no code)
 
 ## OKX.AI A2MCP ASP
 DataBard is registered as an Agent Service Provider (ASP) on OKX.AI, exposing the synthesis engine as two A2MCP (Agent-to-MCP) pay-per-call / free tools. The endpoints are stateless one-shot wrappers over the same libs the wizard/synthesize pipeline uses — no session dependency.
