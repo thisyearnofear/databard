@@ -18,8 +18,6 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { ConvexHttpClient } from "convex/browser";
-import { api } from "../convex/_generated/api";
 import { getDataPath } from "../src/lib/data-dir";
 import { hashEvidence } from "../src/lib/evidence-receipt";
 import { isVerdict, type PublishedVerdict } from "../src/lib/probe-verdicts";
@@ -35,11 +33,27 @@ function loadEnvFile(file: string) {
   }
 }
 
+async function ingest(
+  base: string,
+  ingestKey: string,
+  args: Record<string, unknown>,
+): Promise<void> {
+  const res = await fetch(`${base}/api/mutation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: "findings:ingest", args: { ingestKey, ...args }, format: "json" }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { status?: string; errorMessage?: string };
+  if (!res.ok || body.status !== "success") {
+    throw new Error(body.errorMessage ?? `HTTP ${res.status}`);
+  }
+}
+
 async function main() {
   const apply = process.argv.includes("--apply");
   loadEnvFile(path.join(process.cwd(), ".env.local"));
 
-  const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
+  const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL?.replace(/\/$/, "");
   const ingestKey = process.env.INGEST_SECRET;
   if (!convexUrl || !ingestKey) {
     console.error("Missing NEXT_PUBLIC_CONVEX_URL or INGEST_SECRET (env or .env.local)");
@@ -55,14 +69,12 @@ async function main() {
   const verdicts: PublishedVerdict[] = (Array.isArray(parsed) ? parsed : []).filter(isVerdict);
   console.log(`${verdicts.length} verdicts in ${file}${apply ? "" : " (dry run — pass --apply to write)"}`);
 
-  const client = new ConvexHttpClient(convexUrl);
   const candidateEndpoints = DEFAULT_CANDIDATES.map((c) => c.endpoint);
   let ok = 0;
   let failed = 0;
 
   for (const v of verdicts) {
-    const input = {
-      ingestKey,
+    const args = {
       kind: "verdict" as const,
       slug: v.id,
       subject: "agent-services",
@@ -84,7 +96,7 @@ async function main() {
       continue;
     }
     try {
-      await client.mutation(api.findings.ingest, input);
+      await ingest(convexUrl, ingestKey, args);
       console.log(`  ingested ${v.id}`);
       ok++;
     } catch (e) {

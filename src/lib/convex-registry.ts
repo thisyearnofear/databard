@@ -6,9 +6,11 @@
  * dual-write here after their file write succeeds. Everything degrades to
  * `null`/no-op when NEXT_PUBLIC_CONVEX_URL or INGEST_SECRET is unset, so the
  * registry can ship dark.
+ *
+ * Uses Convex's plain HTTP API (POST /api/query, /api/mutation) instead of
+ * the `convex` client package — the package is ~50MB and would blow the
+ * standalone bundle budget if traced into server bundles.
  */
-import { ConvexHttpClient } from "convex/browser";
-import { api } from "../../convex/_generated/api";
 
 export type FindingKind =
   | "edition"
@@ -46,26 +48,41 @@ export interface IngestFindingInput {
   meta?: unknown;
 }
 
-let client: ConvexHttpClient | null = null;
-
-function getClient(): ConvexHttpClient | null {
+function convexUrl(): string | null {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  if (!url) return null;
-  if (!client) client = new ConvexHttpClient(url);
-  return client;
+  return url ? url.replace(/\/$/, "") : null;
 }
 
-/** Public read. Returns null when Convex isn't configured. */
+async function callFunction(
+  endpoint: "query" | "mutation",
+  path: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const base = convexUrl();
+  if (!base) throw new Error("NEXT_PUBLIC_CONVEX_URL not set");
+  const res = await fetch(`${base}/api/${endpoint}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path, args, format: "json" }),
+  });
+  if (!res.ok) throw new Error(`convex ${endpoint} HTTP ${res.status}`);
+  const body = (await res.json()) as { status?: string; value?: unknown; errorMessage?: string };
+  if (body.status !== "success") {
+    throw new Error(body.errorMessage ?? `convex ${endpoint} failed`);
+  }
+  return body.value;
+}
+
+/** Public read. Returns null when Convex isn't configured or unreachable. */
 export async function listFindings(args?: {
   kind?: FindingKind;
   subject?: string;
   limit?: number;
   withPayload?: boolean;
 }): Promise<RegistryFinding[] | null> {
-  const c = getClient();
-  if (!c) return null;
+  if (!convexUrl()) return null;
   try {
-    return (await c.query(api.findings.list, args ?? {})) as RegistryFinding[];
+    return (await callFunction("query", "findings:list", args ?? {})) as RegistryFinding[];
   } catch {
     return null;
   }
@@ -76,10 +93,9 @@ export async function getFinding(
   kind: FindingKind,
   slug: string,
 ): Promise<RegistryFinding | null> {
-  const c = getClient();
-  if (!c) return null;
+  if (!convexUrl()) return null;
   try {
-    return (await c.query(api.findings.getBySlug, { kind, slug })) as RegistryFinding | null;
+    return (await callFunction("query", "findings:getBySlug", { kind, slug })) as RegistryFinding | null;
   } catch {
     return null;
   }
@@ -93,11 +109,10 @@ export async function getFinding(
 export async function ingestFinding(
   input: IngestFindingInput,
 ): Promise<boolean> {
-  const c = getClient();
   const key = process.env.INGEST_SECRET;
-  if (!c || !key) return false;
+  if (!convexUrl() || !key) return false;
   try {
-    await c.mutation(api.findings.ingest, { ingestKey: key, ...input });
+    await callFunction("mutation", "findings:ingest", { ingestKey: key, ...input });
     return true;
   } catch {
     return false;
