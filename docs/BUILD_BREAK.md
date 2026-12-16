@@ -85,6 +85,47 @@ Secondary candidate: events ledger + `/admin/funnel` on Convex.
 Explicitly *not* candidates: migrating the wizard/episode store, audio
 pipeline, or payments — none justify a port inside the event window.
 
+## Partner integration plan — mission-aligned only
+
+Rule: a partner enters `hackathon.md` only when the repo proves **real,
+shipped use** — never a checkbox integration built for the event. Each entry
+below names the product work that would justify it; anything not on this
+list stays out until the underlying work exists anyway.
+
+**In scope now**
+
+- **Convex** (host) — the registry is the foothold. Deepen only where it is
+  also product work: reactive `useQuery` reads on `/registry` (live-updating
+  public record), a Convex action that re-verifies receipt hashes server-side
+  (agents shouldn't have to trust our origin to check a finding), and
+  crons/internal functions only if they produce real registry artifacts
+  (e.g. `league_snapshot` rows). No migrations, no Convex-only gimmicks.
+- **Sentry** — activate for real: create the project, set
+  `NEXT_PUBLIC_SENTRY_DSN` in prod + local env, confirm events flow. Error
+  monitoring on the PM2 deployment is a genuine ops gap; this is the only
+  partner add that is pure upside with near-zero build cost. Until the DSN
+  is live the stack claim stays honest-but-inactive.
+
+**Aligned, gated on real work starting**
+
+- **Firecrawl** — Probe pipeline: fetching JS-rendered docs/marketing pages
+  for candidate A2MCP services is a real coverage gap today. Adopt only if
+  it measurably improves probe inputs; otherwise skip.
+- **Composio** — Phase 12 connector surface (bring-your-own-dataset). Adopt
+  when that phase starts, not before.
+- **Supermemory** — only if/when a cross-session agent-memory layer is
+  actually planned; the registry is stateless public record, not memory.
+
+**Explicitly out (no mission mapping today)**
+
+- **WorkOS** — our email-code auth works; a migration for points is a
+  bolt-on.
+- **Mastra** — the Venice → NIM → Anthropic provider chain works; adopting
+  an agent framework inside the event window is framework tourism.
+- **AssemblyAI** — briefings use ElevenLabs TTS; no STR need exists.
+- **Daytona, Treg, Photon, Revyl, Entire, Instabox, Hedra** — no current
+  product surface maps to them. Revisit only if a real need appears.
+
 Decision gates (mirroring the Binance Agent ID discipline in PLAN.md):
 
 0. **Status 2026-12-15 (later):** all gate-1 prerequisites now live in
@@ -98,6 +139,15 @@ Decision gates (mirroring the Binance Agent ID discipline in PLAN.md):
    guard), and `assets/` source WAVs are excluded from standalone tracing.
    Week 1 submission is now *possible* — remaining question is whether the
    surface is worth a weekly slot yet.
+0b. **Status 2026-12-16:** gate 2 effectively passed early — the registry
+   read-path is live in prod with **16 findings** (12 probe verdicts + 4
+   agent-id receipts), a public `/registry` index, per-finding receipt seals
+   on `/probe/verdicts`, single-record JSON via `?slug=`, and dual-writes for
+   verdicts + editions (`publishEdition`). `league_snapshot`/`report` kinds
+   remain. Partner stack on record: `convex, sentry` — Sentry is wired but
+   **inactive** (no DSN set anywhere); activating it is the cheapest real
+   partner upgrade. Week 1 submission still pending (deadline Sun Dec 20,
+   11:59 PM PT; editable until close).
 1. **By Sun 2026-12-20 (Week 1 close):** no-go unless a scoped Convex surface
    is already specced *and* a Convex dev deployment exists. Week 1 is very
    likely a write-off — that's acceptable; re-entry is allowed.
