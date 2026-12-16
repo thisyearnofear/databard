@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** venice-uncensored, openai/gpt-oss-20b (NVIDIA NIM), claude-opus-4-7; Beam-1.0-501B-A23B via Reflection/OpenRouter/HF (opt-in); ElevenLabs TTS
 - **Started:** 2026-04-17T12:48:04Z
-- **Last updated:** 2026-12-16T00:24:34Z
+- **Last updated:** 2026-12-16T01:05:00Z
 
 ## Partner evidence
 
@@ -59,3 +59,13 @@ receipt) served from Convex (`src/components/registry/FindingReceipt.tsx`,
 `src/app/registry/page.tsx`, `src/app/probe/verdicts/page.tsx`). The public
 HTTP action gained a `?slug=` filter so each finding has a single-record JSON
 URL (`convex/http.ts`).
+
+### 2026-12-16 - working tree
+Extended the registry to two more kinds. `publishEdition` now dual-writes
+each published Earn edition with its evidence-receipt payload hash as the
+registry receipt (`src/lib/editions.ts` — `editionRegistryEntry` shared with
+the sync script). Agent ID probe receipts have no in-app publish event, so
+`scripts/sync-registry.mts` syncs them (plus editions for backfill) from the
+verified public artifacts; all 4 registry-candidate receipts are now in
+Convex and render on `/registry`. Convex HTTP client calls got an 8s timeout
+so a slow deployment can't stall a publish path (`src/lib/convex-registry.ts`).

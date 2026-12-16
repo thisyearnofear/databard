@@ -12,6 +12,7 @@
  */
 import { randomBytes } from "crypto";
 import { store } from "@/lib/store";
+import { ingestFinding, type IngestFindingInput } from "@/lib/convex-registry";
 import { editionPricePusd } from "@/lib/pusd";
 import {
   computeEarnEdition,
@@ -213,6 +214,36 @@ export function findPublishedByEvidenceHash(hash: string): PublishedEdition | nu
 }
 
 /**
+ * Registry row for the Convex public registry (docs/CONVEX_REGISTRY.md).
+ * Shared by the publish-time dual-write and scripts/sync-registry.mts so
+ * backfilled rows are byte-identical to live-published ones.
+ */
+export function editionRegistryEntry(published: PublishedEdition): IngestFindingInput {
+  const evidence = published.edition.receipt.payload.evidence as
+    | { listingsHash?: unknown }
+    | undefined;
+  return {
+    kind: "edition",
+    slug: published.slug,
+    subject: published.sponsor,
+    title: `Earn edition: ${published.sponsor}`,
+    computedAt: Date.parse(published.edition.observedAt || published.publishedAt),
+    publishedAt: Date.parse(published.publishedAt),
+    receiptHash: published.edition.receipt.payloadHash,
+    sourceHash:
+      typeof evidence?.listingsHash === "string"
+        ? evidence.listingsHash
+        : hashEvidence(published.edition),
+    payload: published,
+    meta: {
+      sponsor: published.sponsor,
+      listings: published.edition.totals.listings,
+      submissions: published.edition.totals.submissions,
+    },
+  };
+}
+
+/**
  * Pin the computation and publish. Computes a fresh edition at publish time so
  * the page, receipt, and share copy all describe one consistent snapshot —
  * `opts.edition` injects it (tests, retries).
@@ -255,5 +286,7 @@ export async function publishEdition(
   if (payment.details) published.payment = payment.details;
   store.set(`${PUB_PREFIX}${intent.slug}`, published, PUB_TTL_SECONDS);
   store.set(`${SPONSOR_PREFIX}${intent.sponsor.toLowerCase()}`, intent.slug, PUB_TTL_SECONDS);
+  // Dual-write to the Convex public registry. No-ops when unconfigured; never throws.
+  void ingestFinding(editionRegistryEntry(published));
   return published;
 }

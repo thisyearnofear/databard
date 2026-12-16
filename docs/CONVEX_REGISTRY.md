@@ -1,13 +1,15 @@
 # Convex Registry — scoped Build Break surface spec
 
-> Written 2026-12-15 alongside `BUILD_BREAK.md`. **Status: v1 implemented
-> 2026-12-15** — `convex/` schema + queries/mutations + HTTP route,
-> `src/lib/convex-registry.ts` client, probe-verdicts dual-write, and
-> `/probe/verdicts` Convex-first read with file fallback are all live on the
-> `databard` Convex project's dev deployment (`earnest-snail-607`). Prod env
-> (`NEXT_PUBLIC_CONVEX_URL`, `INGEST_SECRET`) still needs setting on the PM2
-> host before the dual-write activates there. The go/no-go gates live in
-> `BUILD_BREAK.md`.
+> Written 2026-12-15 alongside `BUILD_BREAK.md`. **Status: v1 live in prod
+> 2026-12-16** — `convex/` schema + queries/mutations + HTTP route,
+> `src/lib/convex-registry.ts` client, verdict + edition dual-writes,
+> `/probe/verdicts` Convex-first read, a `/registry` index page, and per-row
+> receipt seals are deployed on `databard.persidian.com`. Registry contents:
+> 12 probe verdicts + 4 agent-id receipts (editions: none published yet —
+> first real publish dual-writes automatically). Scripts:
+> `scripts/backfill-registry.mts` (verdicts), `scripts/sync-registry.mts`
+> (editions + agent-id receipts, `--only=` filter). The go/no-go gates live
+> in `BUILD_BREAK.md`.
 
 ## What it is
 
@@ -112,8 +114,11 @@ canonical payload the receipt covers, so Convex can't drift from what
   (already a single JSON file written by a cron — cleanest first artifact) +
   one public surface reading it (`/probe/verdicts` or `/registry`). Proves
   the read path end-to-end.
-- **Week 3–4**: add editions + agent-id receipts; `/earn` index and report
-  pages read from Convex; submit weekly with `hackathon.md` updated.
+- **Week 3–4**: editions dual-write shipped (`publishEdition` →
+  `editionRegistryEntry`); agent-id receipts synced via
+  `scripts/sync-registry.mts` (no in-app publish event — receipts arrive via
+  scripts + the public manifest). Remaining kinds: `league_snapshot`,
+  `report`.
 - **Week 5**: agent-callable registry HTTP action; Sentry already evidenced,
   add partners only where the repo proves real use.
 

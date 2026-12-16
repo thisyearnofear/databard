@@ -64,6 +64,7 @@ async function callFunction(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path, args, format: "json" }),
+    signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`convex ${endpoint} HTTP ${res.status}`);
   const body = (await res.json()) as { status?: string; value?: unknown; errorMessage?: string };
