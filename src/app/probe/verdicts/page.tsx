@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadVerdicts, isVerdict, type PublishedVerdict } from "@/lib/probe-verdicts";
 import { listFindings } from "@/lib/convex-registry";
+import { FindingReceipt } from "@/components/registry/FindingReceipt";
 import { getPageviewCount } from "@/lib/pageviews";
 import { ResultCard } from "@/components/probe/ResultCard";
 
@@ -9,25 +10,32 @@ export const dynamic = "force-dynamic";
 
 const PUBLIC_BASE = (process.env.NEXT_PUBLIC_URL || "https://databard.persidian.com").replace(/\/$/, "");
 
+interface VerdictEntry {
+  verdict: PublishedVerdict;
+  receiptHash?: string;
+}
+
 /**
  * Registry read path (docs/CONVEX_REGISTRY.md): prefer the Convex public
  * registry once it has verdicts; fall back to the file store until the
- * dual-write backfills it (or when Convex isn't configured).
+ * dual-write backfills it (or when Convex isn't configured). Registry rows
+ * carry the receipt hash; file-store rows render without a seal.
  */
-async function loadDisplayVerdicts(): Promise<PublishedVerdict[]> {
+async function loadDisplayVerdicts(): Promise<VerdictEntry[]> {
   const findings = await listFindings({ kind: "verdict", limit: 50, withPayload: true });
   if (findings && findings.length > 0) {
-    const verdicts = findings
-      .map((f) => f.payload)
-      .filter(isVerdict)
-      .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
-    if (verdicts.length > 0) return verdicts;
+    const entries = findings
+      .map((f) => ({ verdict: f.payload, receiptHash: f.receiptHash }) as VerdictEntry)
+      .filter((e) => isVerdict(e.verdict))
+      .sort((a, b) => b.verdict.generatedAt.localeCompare(a.verdict.generatedAt));
+    if (entries.length > 0) return entries;
   }
-  return loadVerdicts();
+  return (await loadVerdicts()).map((verdict) => ({ verdict }));
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const verdicts = await loadDisplayVerdicts();
+  const entries = await loadDisplayVerdicts();
+  const verdicts = entries.map((e) => e.verdict);
   const latest = verdicts[0];
   const description = latest
     ? `${verdicts.length} published verdict${verdicts.length === 1 ? "" : "s"} — latest ${new Date(latest.generatedAt).toUTCString()}: ${latest.summary}`
@@ -51,7 +59,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function VerdictsPage() {
-  const [verdicts, views] = await Promise.all([loadDisplayVerdicts(), getPageviewCount("/probe/verdicts")]);
+  const [entries, views] = await Promise.all([loadDisplayVerdicts(), getPageviewCount("/probe/verdicts")]);
+  const verdicts = entries.map((e) => e.verdict);
 
   return (
     <main className="report-surface enter-up min-h-screen bg-[var(--bg)] text-[var(--text)] px-4 py-10" id="main-content">
@@ -76,16 +85,22 @@ export default async function VerdictsPage() {
             ? `${verdicts.length} published verdict${verdicts.length === 1 ? "" : "s"} — the same curated service set measured head-to-head on a weekly schedule. Each card links to the service's index entry.`
             : "No verdicts published yet. A weekly cron runs the same Probe preview over the curated service set and publishes only when the run completes cleanly."}
         </p>
+        <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em]">
+          <Link href="/registry" className="text-[var(--accent)] no-underline hover:underline">
+            browse the public registry →
+          </Link>
+        </p>
 
-        {verdicts.map((v) => (
-          <VerdictArticle key={v.id} verdict={v} />
+        {entries.map((e) => (
+          <VerdictArticle key={e.verdict.id} entry={e} />
         ))}
       </div>
     </main>
   );
 }
 
-function VerdictArticle({ verdict }: { verdict: PublishedVerdict }) {
+function VerdictArticle({ entry }: { entry: VerdictEntry }) {
+  const { verdict, receiptHash } = entry;
   return (
     <article id={verdict.id} className="mt-10 scroll-mt-24 border-b border-[var(--border)] pb-10">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -103,6 +118,11 @@ function VerdictArticle({ verdict }: { verdict: PublishedVerdict }) {
       <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
         {verdict.candidates} candidates · spend ${verdict.cost.outboundSpentUsd.toFixed(2)} · {verdict.cost.cachedCount} from cache
       </p>
+      {receiptHash && (
+        <p className="mt-2">
+          <FindingReceipt hash={receiptHash} slug={verdict.id} kind="verdict" surface="probe_verdicts" />
+        </p>
+      )}
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {verdict.ranked.map((r) => (
           <VerdictCard key={r.endpoint} result={r} />

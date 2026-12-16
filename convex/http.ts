@@ -23,9 +23,23 @@ http.route({
     const kind = url.searchParams.get("kind");
     const subject = url.searchParams.get("subject");
     const limit = Number(url.searchParams.get("limit") ?? "50");
+    const slug = url.searchParams.get("slug");
     const allowed = ["edition", "verdict", "agent_id_receipt", "league_snapshot", "report"];
     if (kind !== null && !allowed.includes(kind)) {
       return json({ error: "invalid kind" }, 400);
+    }
+    if (slug !== null) {
+      if (kind === null) return json({ error: "slug requires kind" }, 400);
+      const finding = await ctx.runQuery(api.findings.getBySlug, {
+        kind: kind as
+          | "edition"
+          | "verdict"
+          | "agent_id_receipt"
+          | "league_snapshot"
+          | "report",
+        slug,
+      });
+      return finding ? json({ finding }) : json({ error: "not found" }, 404);
     }
     const findings = await ctx.runQuery(api.findings.list, {
       kind:

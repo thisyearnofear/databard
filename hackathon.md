@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** venice-uncensored, openai/gpt-oss-20b (NVIDIA NIM), claude-opus-4-7; Beam-1.0-501B-A23B via Reflection/OpenRouter/HF (opt-in); ElevenLabs TTS
 - **Started:** 2026-04-17T12:48:04Z
-- **Last updated:** 2026-12-15T21:28:29Z
+- **Last updated:** 2026-12-16T00:24:34Z
 
 ## Partner evidence
 
@@ -50,3 +50,12 @@ plain HTTP API — the `convex` package stays a devDependency to protect the
 bundle-size guard), and all 11 published probe verdicts were backfilled into
 the registry. `/probe/verdicts` now serves the Convex record; the public
 `GET /registry/findings` HTTP action answers agent reads.
+
+### 2026-12-16 - working tree
+Made the registry visible in-product: every published verdict card now shows
+its registry receipt hash with copy + a machine-readable record link, and a
+new `/registry` page lists all findings on record (kind, subject, date,
+receipt) served from Convex (`src/components/registry/FindingReceipt.tsx`,
+`src/app/registry/page.tsx`, `src/app/probe/verdicts/page.tsx`). The public
+HTTP action gained a `?slug=` filter so each finding has a single-record JSON
+URL (`convex/http.ts`).
