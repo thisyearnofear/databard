@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PersidianLinks } from "./PersidianLinks";
 import { cache, Suspense } from "react";
 import { EARN_REPORT_VERSION, loadEarnListings } from "@/lib/superteam-earn";
 import { buildReportExamples } from "@/lib/report-examples";
@@ -347,13 +348,14 @@ export function ReportLanding() {
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] py-8 text-xs text-[var(--text-muted)]">
           <span>DataBard</span>
-          <nav className="flex items-center gap-4" aria-label="Footer">
+          <nav className="flex flex-wrap items-center gap-4" aria-label="Footer">
             <Link href="/verify" className="hover:text-[var(--text)]">Verify</Link>
             <Link href="/earn" className="hover:text-[var(--text)]">Reports</Link>
             <a href="https://github.com/thisyearnofear/databard" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--text)]">GitHub</a>
             <Link href="/privacy" className="hover:text-[var(--text)]">Privacy</Link>
             <Link href="/terms" className="hover:text-[var(--text)]">Terms</Link>
           </nav>
+          <PersidianLinks current="databard" enquiry="Request an evidence report" />
         </footer>
       </div>
     </main>
