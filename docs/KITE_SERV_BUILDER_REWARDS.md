@@ -154,3 +154,29 @@ screenshot, tagging `@openservai` and `@GoKiteAI`.
 - Payout wallet: `0x1e17B4FB12B29045b29475f74E536Db97Ddc5D40`
 - Confirmation: "Thanks for submitting!" — review days 1–5 of January 2027,
   payout/winners by the 10th.
+
+
+## December 2026 — v2 narrative film + second thread (posted)
+
+Narrative two-host film (74s, ElevenLabs `eleven_v4` Alex + Morgan, bespoke Music v2
+score): `videos/kite-rewards-dec-v2/databard-kite-rewards-dec-v2.mp4` (script
+`SCRIPT.md`, review `REVIEW.md`).
+
+Main post (video attached): <https://x.com/persidiandotcom/status/2135486213322863096>
+
+```text
+Your AI agent is about to pay for data. Is the service any good?
+
+One scored 88/100. Another scored 41/100. DataBard checks before your agent pays — and explains why in plain language.
+
+DataBard × @openservai × @GoKiteAI — December update for Kite × SERV Builder Rewards
+```
+
+Reply (stack + SERV Graph screenshot, `docs/evidence/x-post-databard-1.png`):
+<https://x.com/persidiandotcom/status/2135486692266312142>
+
+Cross-post from @UNgethe: <https://x.com/UNgethe/status/2135488302472163459>
+Engagement replies from @UNgethe:
+<https://x.com/UNgethe/status/2135477180125548675> (@Kite_Frens_Eco),
+<https://x.com/UNgethe/status/2135477203592999209> (@openservai),
+<https://x.com/UNgethe/status/2135477323545866409> (@GoKiteAI).
