@@ -1,7 +1,8 @@
 # Kite × SERV Builder Rewards — evaluation and readiness
 
-> **Status: entered for December 2026 (prepared 2026-12-22).**
-> Source: https://gokite.community/online/kite-serv-builder-rewards-2026-12
+> **Status: entered; December 2026 claim submitted 2026-12-22** — awaiting
+> Kite/OpenServ review (days 1–5 of January 2027) and the Electric Capital
+> registration merge. Source: https://gokite.community/online/kite-serv-builder-rewards-2026-12
 > This is an event/opportunity note, not a product roadmap change. The SERV
 > Graph lane is advisory and feature-flagged; it never alters Probe scores,
 > ranking, payment outcomes, or attestation.
@@ -61,24 +62,34 @@ Published requirements:
   <https://github.com/thisyearnofear/databard/pull/2> — SERV Graph review
   lane + tests + this doc, merged into `main` on 2026-12-22.
 
-## Gaps / owner actions before the claim
+## Readiness checklist
 
 1. ~~**Create the named SERV Graph**~~ — done 2026-12-22: **DataBard Probe
    Verdict Reviewer** (`gr_50022ecdd5fdfbe0`); screenshot saved.
 2. ~~**Set production env**~~ — done 2026-12-22 on `snel-bot`
    (`/opt/databard/.env`): `SERV_GRAPH_ENABLED=1`, `SERV_GRAPH_ID`,
-   `SERV_API_KEY`, `SERV_BASE_URL`; backup at `.env.bak-20261222`.
-3. **Merge** the Electric Capital PR (#3278) — awaiting maintainers; work
-   counts only after merge.
+   `SERV_API_KEY`, `SERV_BASE_URL`; backup at `.env.bak-20261222`. Deployed
+   2026-12-22 (release `20261222_135835`, commit `471c371`).
+3. **Merge** the Electric Capital PR (#3278) — still open, awaiting
+   maintainers; work counts only after merge.
 4. ~~**Merge** the December PR into `main`~~ — merged 2026-12-22.
-5. **Biweekly X posts**: stack + SERV Graph screenshot, tagging `@openservai`
-   and `@GoKiteAI`.
-6. **Claim form** before 2026-12-31 23:59 UTC (and at each month end through
-   February 2027).
-7. **Confirm eligibility detail** with OpenServ: the rules say "Kite Passport
-   or x402 payments"; DataBard's x402 rail is OKX-facilitated on X Layer, not
-   Kite Passport. Confirm a generic x402 endpoint qualifies (Elcaro is
-   confirming the same question).
+5. ~~**Biweekly X posts**~~ — December thread posted 2026-12-22 as
+   `@persidiandotcom` (links below); stack + SERV Graph screenshot, tagging
+   `@openservai` and `@GoKiteAI`.
+6. ~~**Claim form**~~ — December claim submitted 2026-12-22 (details below).
+7. **Confirm eligibility detail** with OpenServ — still open: the rules say
+   "Kite Passport or x402 payments"; DataBard's x402 rail is OKX-facilitated
+   on X Layer, not Kite Passport. Submitted under "x402 payments"; confirm a
+   generic x402 endpoint qualifies (Elcaro has the same question open).
+
+## Next cadence (January–February 2027)
+
+- One meaningful merge into `main` each month.
+- A progress post on X every 2 weeks: stack + SERV Graph screenshot, tagging
+  `@openservai` and `@GoKiteAI` (DataBard account: `@persidiandotcom`).
+- Submit the monthly claim form by 23:59 UTC on the last day of each month.
+- Watch for the Electric Capital PR (#3278) merge; December work counts only
+  after it lands.
 
 ## Guardrails
 
