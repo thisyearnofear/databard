@@ -85,3 +85,26 @@ Published requirements:
   by `SERV_GRAPH_TIMEOUT_MS`, default 20s).
 - No reward narrative leaks into product positioning; the paid endpoints and
   quality oracle stand on their own.
+
+
+## X post drafts
+
+> Cadence: every 2 weeks. Tag `@openservai` and `@GoKiteAI`; attach the SERV
+> Graph screenshot. DataBard's posting account: **@persidiandotcom**.
+
+### December 2026 (first post)
+
+Text (251 chars):
+
+```text
+DataBard × @openservai × @GoKiteAI — December update for Kite × SERV Builder Rewards.
+
+Stack: Next.js A2MCP oracle, x402-paid Probe ($0.25) + Briefing ($1.00) on X Layer, and a new SERV Graph (DataBard Probe Verdict Reviewer) reviewing Probe verdicts.
+```
+
+Attachment: [`docs/evidence/serv-graph-databard.png`](evidence/serv-graph-databard.png)
+
+### Next cadence posts (through Feb 2027)
+
+Each post: stack line + what shipped since the last post + the SERV Graph
+screenshot, tagging `@openservai` and `@GoKiteAI`.
