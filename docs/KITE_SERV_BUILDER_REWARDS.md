@@ -49,8 +49,9 @@ Published requirements:
 - **Electric Capital registration.** PR
   <https://github.com/electric-capital/open-dev-data/pull/3278> adds
   `repadd KiteAI https://github.com/thisyearnofear/databard`.
-- **December merge.** The SERV Graph review lane + tests + this doc (PR on
-  `feat/serv-graph-probe-review`), merged into `main`.
+- **December merge.** PR
+  <https://github.com/thisyearnofear/databard/pull/2> — SERV Graph review
+  lane + tests + this doc, merged into `main`.
 
 ## Gaps / owner actions before the claim
 
