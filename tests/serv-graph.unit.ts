@@ -62,16 +62,27 @@ describe("servGraphConfig", () => {
 });
 
 describe("buildProbeGraphPayload", () => {
-  it("puts the structured verdict in instructions, not messages/input", () => {
+  it("sends the structured verdict as pure JSON in instructions", () => {
     const payload = buildProbeGraphPayload("gr_test123", input);
     assert.equal(payload.model, "gr_test123");
     assert.ok(typeof payload.instructions === "string");
-    assert.ok(payload.instructions.includes(input.question));
-    assert.ok(payload.instructions.includes("Doxa"));
-    assert.ok(payload.instructions.includes("Pay Doxa"));
+    const parsed = JSON.parse(payload.instructions as string);
+    assert.deepEqual(parsed, {
+      question: input.question,
+      ranked: input.ranked,
+      keyFindings: input.keyFindings,
+      nextStep: input.nextStep,
+    });
     assert.equal("messages" in payload, false);
     assert.equal("input" in payload, false);
     assert.ok(typeof payload.max_output_tokens === "number");
+  });
+
+  it("sends question as null when absent", () => {
+    const { question: _omit, ...withoutQuestion } = input;
+    const payload = buildProbeGraphPayload("gr_test123", withoutQuestion);
+    const parsed = JSON.parse(payload.instructions as string);
+    assert.equal(parsed.question, null);
   });
 });
 

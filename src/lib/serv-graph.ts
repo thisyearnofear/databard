@@ -20,7 +20,7 @@
 
 export const DEFAULT_SERV_BASE_URL = "https://inference-api.openserv.ai/v1";
 export const DEFAULT_SERV_GRAPH_TIMEOUT_MS = 20_000;
-const DEFAULT_MAX_OUTPUT_TOKENS = 700;
+const DEFAULT_MAX_OUTPUT_TOKENS = 400;
 
 export interface ServGraphConfig {
   graphId: string;
@@ -81,26 +81,18 @@ export function buildProbeGraphPayload(
   graphId: string,
   input: ProbeGraphInput
 ): Record<string, unknown> {
-  const payloadJson = JSON.stringify(
-    {
-      question: input.question ?? null,
-      ranked: input.ranked,
-      keyFindings: input.keyFindings,
-      nextStep: input.nextStep,
-    },
-    null,
-    2
-  );
-  const instructions = [
-    "You are reviewing a DataBard Probe verdict about agent-service quality.",
-    "The deterministic scores and ranking are authoritative; do not recompute or contradict them.",
-    "In 2-4 short sentences, explain which service the caller should trust and why, and name any caveat visible in the data (unreachable services, unconfirmed payments, cheap-but-poor options).",
-    "Input JSON:",
-    payloadJson,
-  ].join("\n\n");
+  // The graph's input schema is strict: `instructions` must be the JSON
+  // object itself (no preamble prose), matching {question, ranked, keyFindings,
+  // nextStep}. Prompts live inside the graph, not in the request.
+  const graphInput = {
+    question: input.question ?? null,
+    ranked: input.ranked,
+    keyFindings: input.keyFindings,
+    nextStep: input.nextStep,
+  };
   return {
     model: graphId,
-    instructions,
+    instructions: JSON.stringify(graphInput),
     max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
   };
 }

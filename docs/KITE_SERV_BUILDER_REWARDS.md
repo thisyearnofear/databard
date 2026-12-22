@@ -43,13 +43,16 @@ Published requirements:
   `SERV_GRAPH_TIMEOUT_MS`). When enabled, the paid Probe endpoint asks the
   graph to review the ranked verdict and attaches an advisory `graphReview`
   (`{graphId, review, latencyMs}`). Graph input is sent in `instructions`
-  (OpenServ graphs ignore ordinary user messages); JSON output `{"review": ...}`
-  is unwrapped. Fail-open: any config, network, API, or parse failure yields
-  `null` and the deterministic verdict stands unchanged. Unit tests:
-  `tests/serv-graph.unit.ts`.
+  (OpenServ graphs ignore ordinary user messages). The graph's input schema is
+  strict, so `instructions` is the pure JSON object `{question, ranked,
+  keyFindings, nextStep}`; JSON output `{"review": ...}` is unwrapped. Fail-open:
+  any config, network, API, or parse failure yields `null` and the deterministic
+  verdict stands unchanged. Unit tests: `tests/serv-graph.unit.ts`.
 - **Named graph created (2026-12-22):** **DataBard Probe Verdict Reviewer**
   (`gr_50022ecdd5fdfbe0`) in the OpenServ console — 1 agent, 1 decision,
-  5 scripts; output schema `{review: string}`. Canvas screenshot:
+  5 scripts; strict input schema; output schema `{review: string}`; `maxSteps`
+  lowered from the default 50 to 12 to keep the per-run cost estimate under the
+  workspace credit balance. Canvas screenshot:
   [`docs/evidence/serv-graph-databard.png`](evidence/serv-graph-databard.png).
 - **Electric Capital registration.** PR
   <https://github.com/electric-capital/open-dev-data/pull/3278> adds
