@@ -99,6 +99,13 @@ describe("parseServGraphText", () => {
     );
   });
 
+  it("unwraps a JSON review object from the graph output schema", () => {
+    assert.equal(
+      parseServGraphText({ output_text: JSON.stringify({ review: "Trust Doxa at 88/100." }) }),
+      "Trust Doxa at 88/100."
+    );
+  });
+
   it("returns null on empty or malformed payloads", () => {
     assert.equal(parseServGraphText(null), null);
     assert.equal(parseServGraphText({ output_text: "   " }), null);

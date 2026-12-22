@@ -43,25 +43,31 @@ Published requirements:
   `SERV_GRAPH_TIMEOUT_MS`). When enabled, the paid Probe endpoint asks the
   graph to review the ranked verdict and attaches an advisory `graphReview`
   (`{graphId, review, latencyMs}`). Graph input is sent in `instructions`
-  (OpenServ graphs ignore ordinary user messages). Fail-open: any config,
-  network, API, or parse failure yields `null` and the deterministic verdict
-  stands unchanged. Unit tests: `tests/serv-graph.unit.ts`.
+  (OpenServ graphs ignore ordinary user messages); JSON output `{"review": ...}`
+  is unwrapped. Fail-open: any config, network, API, or parse failure yields
+  `null` and the deterministic verdict stands unchanged. Unit tests:
+  `tests/serv-graph.unit.ts`.
+- **Named graph created (2026-12-22):** **DataBard Probe Verdict Reviewer**
+  (`gr_50022ecdd5fdfbe0`) in the OpenServ console — 1 agent, 1 decision,
+  5 scripts; output schema `{review: string}`. Canvas screenshot:
+  [`docs/evidence/serv-graph-databard.png`](evidence/serv-graph-databard.png).
 - **Electric Capital registration.** PR
   <https://github.com/electric-capital/open-dev-data/pull/3278> adds
   `repadd KiteAI https://github.com/thisyearnofear/databard`.
 - **December merge.** PR
   <https://github.com/thisyearnofear/databard/pull/2> — SERV Graph review
-  lane + tests + this doc, merged into `main`.
+  lane + tests + this doc, merged into `main` on 2026-12-22.
 
 ## Gaps / owner actions before the claim
 
-1. **Create the named SERV Graph** in the OpenServ console for Probe verdict
-   review and capture a screenshot (required in every biweekly X post). The
-   client expects its `gr_...` id.
-2. **Set production env** on the host: `SERV_GRAPH_ENABLED=1`,
-   `SERV_GRAPH_ID`, `SERV_API_KEY` (keep the graph optional and advisory).
-3. **Merge** the Electric Capital PR (#3278) — work counts only after merge.
-4. **Merge** the December PR into `main`.
+1. ~~**Create the named SERV Graph**~~ — done 2026-12-22: **DataBard Probe
+   Verdict Reviewer** (`gr_50022ecdd5fdfbe0`); screenshot saved.
+2. ~~**Set production env**~~ — done 2026-12-22 on `snel-bot`
+   (`/opt/databard/.env`): `SERV_GRAPH_ENABLED=1`, `SERV_GRAPH_ID`,
+   `SERV_API_KEY`, `SERV_BASE_URL`; backup at `.env.bak-20261222`.
+3. **Merge** the Electric Capital PR (#3278) — awaiting maintainers; work
+   counts only after merge.
+4. ~~**Merge** the December PR into `main`~~ — merged 2026-12-22.
 5. **Biweekly X posts**: stack + SERV Graph screenshot, tagging `@openservai`
    and `@GoKiteAI`.
 6. **Claim form** before 2026-12-31 23:59 UTC (and at each month end through

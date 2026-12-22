@@ -111,6 +111,22 @@ export function buildProbeGraphPayload(
  * shape for proxy compatibility. Returns null when no text is present.
  */
 export function parseServGraphText(payload: unknown): string | null {
+  const raw = extractRawText(payload);
+  if (!raw) return null;
+  // Graph output schemas commonly return a JSON object, e.g. {"review": "..."}.
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const rec = parsed as Record<string, unknown>;
+      if (typeof rec.review === "string" && rec.review.trim()) return rec.review.trim();
+    }
+  } catch {
+    // Plain-text output — return as-is.
+  }
+  return raw;
+}
+
+function extractRawText(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null;
   const p = payload as Record<string, unknown>;
   if (typeof p.output_text === "string" && p.output_text.trim()) {
