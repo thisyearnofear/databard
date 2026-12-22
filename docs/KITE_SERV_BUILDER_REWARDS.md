@@ -95,17 +95,31 @@ Published requirements:
 > Cadence: every 2 weeks. Tag `@openservai` and `@GoKiteAI`; attach the SERV
 > Graph screenshot. DataBard's posting account: **@persidiandotcom**.
 
-### December 2026 (first post)
+### December 2026 — **posted 2026-12-22** as @persidiandotcom
 
-Text (251 chars):
+Main post: <https://x.com/persidiandotcom/status/2135412752654987414>
 
 ```text
+Before your agent pays another agent, it asks Probe: is this service worth it?
+
 DataBard × @openservai × @GoKiteAI — December update for Kite × SERV Builder Rewards.
 
-Stack: Next.js A2MCP oracle, x402-paid Probe ($0.25) + Briefing ($1.00) on X Layer, and a new SERV Graph (DataBard Probe Verdict Reviewer) reviewing Probe verdicts.
+x402-paid on X Layer · a new SERV Graph reviews every Probe verdict.
 ```
 
-Attachment: [`docs/evidence/serv-graph-databard.png`](evidence/serv-graph-databard.png)
+Attachment: `docs/evidence/x-post-databard-1.png` (designed card with the
+SERV Graph console screenshot; source `docs/evidence/serv-graph-databard.png`).
+
+Thread reply (posted): <https://x.com/persidiandotcom/status/2135413255648784679>
+
+```text
+Inside the graph: 5 scripts + 1 decision + 1 agent step — deterministic code where it can be, judgment where it must be.
+
+Scores never move; the graph only adds the analyst note. ↓
+```
+
+Attachments: `docs/evidence/x-post-databard-2.png` (graph flow diagram),
+`docs/evidence/x-post-databard-3.png` (live run receipt).
 
 ### Next cadence posts (through Feb 2027)
 
