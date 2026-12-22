@@ -207,6 +207,7 @@ Free: demo, ad-hoc briefings, shared score cards, `/league`, leaderboard, health
 | [`docs/BINANCE_AGENT_ID_HACKATHON.md`](docs/BINANCE_AGENT_ID_HACKATHON.md) | Binance Agent ID opportunity, Probe wedge, validation gates, execution path |
 | [`docs/AGENT_ID_HACKATHON_INVENTORY.md`](docs/AGENT_ID_HACKATHON_INVENTORY.md) | First-market scan: measurable services, outreach candidates, competitive warnings |
 | [`docs/AZURE.md`](docs/AZURE.md) | Azure OpenAI + Container Apps migration guide |
+| [`docs/KITE_SERV_BUILDER_REWARDS.md`](docs/KITE_SERV_BUILDER_REWARDS.md) | Kite × SERV Builder Rewards: fit, SERV Graph review, x402 readiness, Electric Capital registration |
 
 ---
 

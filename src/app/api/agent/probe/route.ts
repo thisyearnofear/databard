@@ -6,6 +6,7 @@ import { scoreProbe } from "@/lib/probe-scorer";
 import { attestVerdict } from "@/lib/probe-attestation";
 import { x402Server, probeRouteConfig, x402Configured, PROBE_PRICE } from "@/lib/x402";
 import { recordEvent } from "@/lib/events";
+import { reviewProbeVerdict, servGraphEnabled, type ServGraphReview } from "@/lib/serv-graph";
 
 export const runtime = "nodejs";
 
@@ -172,11 +173,29 @@ async function probeHandler(req: NextRequest): Promise<NextResponse> {
       }
     }
 
+    // Optional SERV Graph review (advisory only; deterministic score stays
+    // authoritative). Fail-open: null when unconfigured or on any error.
+    let graphReview: ServGraphReview | null = null;
+    if (servGraphEnabled()) {
+      graphReview = await reviewProbeVerdict({
+        question,
+        ranked: scored.map((s, i) => ({
+          rank: i + 1,
+          name: s.name,
+          score: s.score.total,
+          label: s.score.label,
+        })),
+        keyFindings,
+        nextStep,
+      });
+    }
+
     void recordEvent("probe_run", {
       candidates: String(candidates.length),
       top: String(scored[0]?.name ?? "none").slice(0, 120),
       attest: shouldAttest ? "yes" : "no",
       paidOutbound: paidCount > 0 ? "yes" : "no",
+      graphReview: graphReview ? "yes" : "no",
     });
 
     return NextResponse.json({
@@ -203,6 +222,7 @@ async function probeHandler(req: NextRequest): Promise<NextResponse> {
         txHash: attestationTx,
         error: attestationError,
       },
+      graphReview,
       ranked: scored.map((s, i) => ({
         rank: i + 1,
         name: s.name,

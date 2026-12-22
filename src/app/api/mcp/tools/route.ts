@@ -365,6 +365,16 @@ const probeOutputSchema = {
         error: { type: "string", nullable: true },
       },
     },
+    graphReview: {
+      type: "object",
+      nullable: true,
+      description: "Optional advisory review from a configured SERV Graph (never changes scores or ranking).",
+      properties: {
+        graphId: { type: "string" },
+        review: { type: "string" },
+        latencyMs: { type: "number" },
+      },
+    },
     ranked: {
       type: "array",
       items: {
