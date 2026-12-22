@@ -125,3 +125,21 @@ Attachments: `docs/evidence/x-post-databard-2.png` (graph flow diagram),
 
 Each post: stack line + what shipped since the last post + the SERV Graph
 screenshot, tagging `@openservai` and `@GoKiteAI`.
+
+
+## December claim — **submitted 2026-12-22**
+
+- Form: Kite x SERV Builder Rewards: Monthly Participation (OpenServ Typeform)
+- Month: December 2026 · Project: DataBard · GitHub: thisyearnofear
+- Repo: <https://github.com/thisyearnofear/databard>
+- Kite usage: x402 payments (Probe $0.25 / Briefing $1.00 on X Layer)
+- Electric Capital PR: <https://github.com/electric-capital/open-dev-data/pull/3278>
+  (answered "Not yet, it's still open" — pending maintainer merge)
+- Commits: PR #2 merge `6fdd78d`, SERV Graph lane `4616cd6`/`c0b80e6`, strict-schema
+  fix `471c371`
+- X posts: <https://x.com/persidiandotcom/status/2135412752654987414> +
+  <https://x.com/persidiandotcom/status/2135413255648784679>
+- Best Improvement: Yes
+- Payout wallet: `0x1e17B4FB12B29045b29475f74E536Db97Ddc5D40`
+- Confirmation: "Thanks for submitting!" — review days 1–5 of January 2027,
+  payout/winners by the 10th.
